@@ -1,4 +1,5 @@
 "use client";
+import { t } from "@/lib/i18n";
 
 import React, { useState, useEffect } from 'react';
 import { Bell, BellOff, X } from 'lucide-react';
@@ -36,12 +37,12 @@ export function NotificationPermissionBanner() {
     const handleEnableNotifications = async () => {
         const success = await subscribeToPushNotifications();
         if (success) {
-            addToast('Push notifications enabled successfully!', 'success');
+            addToast(t("push.notificationsAreNowOnForThis"), 'success');
             setIsSubscribed(true);
             setShowBanner(false);
             setPermission('granted');
         } else {
-            addToast('Failed to enable push notifications', 'error');
+            addToast(t("push.notificationsCouldNotBeTurnedOn"), 'error');
         }
     };
 
@@ -61,22 +62,22 @@ export function NotificationPermissionBanner() {
                     <Bell className="h-5 w-5 text-blue-600" />
                 </div>
                 <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-gray-900 mb-1">Enable Notifications</h3>
+                    <h3 className="font-semibold text-gray-900 mb-1">{t("push.turnOnNotifications")}</h3>
                     <p className="text-sm text-gray-600 mb-3">
-                        Stay updated with real-time notifications about your projects, tasks, and messages.
+                        {t("push.beToldStraightAwayAboutNew")}
                     </p>
                     <div className="flex gap-2">
                         <button
                             onClick={handleEnableNotifications}
                             className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
                         >
-                            Enable
+                            {t("push.turnOn")}
                         </button>
                         <button
                             onClick={handleDismiss}
                             className="px-4 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-200 transition-colors"
                         >
-                            Not Now
+                            {t("push.notNow")}
                         </button>
                     </div>
                 </div>
@@ -115,19 +116,19 @@ export function NotificationToggle() {
             if (isSubscribed) {
                 const success = await unsubscribeFromPushNotifications();
                 if (success) {
-                    addToast('Push notifications disabled', 'info');
+                    addToast(t("push.notificationsAreOffForThisDevice"), 'info');
                     setIsSubscribed(false);
                 } else {
-                    addToast('Failed to disable notifications', 'error');
+                    addToast(t("push.notificationsCouldNotBeTurnedOff"), 'error');
                 }
             } else {
                 const success = await subscribeToPushNotifications();
                 if (success) {
-                    addToast('Push notifications enabled!', 'success');
+                    addToast(t("push.notificationsAreOn"), 'success');
                     setIsSubscribed(true);
                     setPermission('granted');
                 } else {
-                    addToast('Failed to enable notifications', 'error');
+                    addToast(t("push.notificationsCouldNotBeTurnedOn2"), 'error');
                 }
             }
         } finally {
@@ -143,9 +144,9 @@ export function NotificationToggle() {
     const handleTestPush = async () => {
         try {
             await api.post('/notifications/push/test');
-            addToast('Test request sent', 'info');
+            addToast(t("push.aTestNotificationIsOnIts"), 'info');
         } catch (err) {
-            addToast('Failed to send test push', 'error');
+            addToast(t("push.theTestNotificationCouldNotBe"), 'error');
         }
     };
 
@@ -158,17 +159,17 @@ export function NotificationToggle() {
                     ? 'bg-blue-100 text-blue-700 hover:bg-blue-200'
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                     } disabled:opacity-50 disabled:cursor-not-allowed`}
-                title={permission === 'denied' ? 'Notifications are blocked. Please enable them in your browser settings.' : ''}
+                title={permission === 'denied' ? t("push.notificationsAreBlockedAllowThemIn") : ''}
             >
                 {isSubscribed ? (
                     <>
                         <Bell className="h-4 w-4" />
-                        <span>Notifications On</span>
+                        <span>{t("push.notificationsOn")}</span>
                     </>
                 ) : (
                     <>
                         <BellOff className="h-4 w-4" />
-                        <span>Notifications Off</span>
+                        <span>{t("push.notificationsOff")}</span>
                     </>
                 )}
             </button>

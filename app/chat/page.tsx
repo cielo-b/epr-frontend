@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { AppShell } from "@/components/AppShell";
 import api, { API_URL } from "@/lib/api";
+import { tEnum, t } from "@/lib/i18n";
 import { authService } from "@/lib/auth";
 import { io, Socket } from "socket.io-client";
 import { Send, Plus, Search, User as UserIcon, MoreVertical, MessageSquare, Users, Paperclip, Edit, UserPlus, Trash, X, MoreHorizontal, Download, File } from "lucide-react";
@@ -14,7 +15,8 @@ type User = {
     id: string;
     firstName: string;
     lastName: string;
-    email: string;
+    email?: string;
+    role?: string;
     avatarUrl?: string;
 };
 
@@ -86,7 +88,7 @@ export default function ChatPage() {
             // Determine Socket URL (Base URL of API)
             const socketUrl = getAttachmentUrl("");
             const newSocket = io(`${socketUrl}/chat`, {
-                query: { userId: currentUser.id },
+                auth: { token: authService.getToken() },
                 transports: ['websocket']
             });
 
@@ -108,7 +110,7 @@ export default function ChatPage() {
                     setConversations(prev => prev.filter(c => c.id !== conversationId));
                     if (activeConversationId === conversationId) {
                         setActiveConversationId(null);
-                        addToast("You have been removed from this conversation", "info");
+                        addToast(t("chat.youWereRemovedFromThisConversation"), "info");
                     }
                 } else {
                     loadConversations();
@@ -127,7 +129,7 @@ export default function ChatPage() {
                 setConversations(prev => prev.filter(c => c.id !== conversationId));
                 if (activeConversationId === conversationId) {
                     setActiveConversationId(null);
-                    addToast("This conversation has been deleted", "info");
+                    addToast(t("chat.thisConversationWasDeleted"), "info");
                 }
             });
 
@@ -209,7 +211,7 @@ export default function ChatPage() {
             if (editingMessageId) setEditingMessageId(null);
             await loadMessages(activeConversationId);
         } catch (err) {
-            addToast("Failed to send message", "error");
+            addToast(t("chat.theMessageCouldNotBeSent"), "error");
         }
     };
 
@@ -220,7 +222,7 @@ export default function ChatPage() {
             const res = await api.post('/chat/conversations', {
                 participantIds: selectedUserIds,
                 isGroup: selectedUserIds.length > 1,
-                name: selectedUserIds.length > 1 ? "New Group" : undefined
+                name: selectedUserIds.length > 1 ? t("chat.newGroup") : undefined
             });
 
             setConversations(prev => [res.data, ...prev]);
@@ -229,18 +231,18 @@ export default function ChatPage() {
             setSelectedUserIds([]);
             setIsSidebarVisibleOnMobile(false);
         } catch (err) {
-            addToast("Failed to create conversation", "error");
+            addToast(t("chat.theConversationCouldNotBeStarted"), "error");
         }
     };
 
     const openNewChatModal = async () => {
         try {
-            const res = await api.get('/users');
+            const res = await api.get('/users/directory');
             const others = res.data.filter((u: User) => u.id !== user?.id);
             setAvailableUsers(others);
             setIsNewChatModalOpen(true);
         } catch (err) {
-            addToast("Failed to load users", "error");
+            addToast(t("chat.theListOfPeopleCouldNot"), "error");
         }
     };
 
@@ -256,7 +258,7 @@ export default function ChatPage() {
             await api.patch(`/chat/conversations/${activeConversationId}`, { name: groupName });
             setGroupName("");
         } catch (err) {
-            addToast("Failed to update group name", "error");
+            addToast(t("chat.theGroupNameCouldNotBe"), "error");
         }
     };
 
@@ -266,9 +268,9 @@ export default function ChatPage() {
             await api.post(`/chat/conversations/${activeConversationId}/participants`, { userIds: selectedUserIds });
             setIsAddMemberOpen(false);
             setSelectedUserIds([]);
-            addToast("Members added successfully");
+            addToast(t("chat.peopleAdded"));
         } catch (err) {
-            addToast("Failed to add members", "error");
+            addToast(t("chat.peopleCouldNotBeAdded"), "error");
         }
     };
 
@@ -276,9 +278,9 @@ export default function ChatPage() {
         if (!activeConversationId) return;
         try {
             await api.delete(`/chat/conversations/${activeConversationId}/participants/${userId}`);
-            addToast("Member removed");
+            addToast(t("chat.personRemovedFromTheGroup"));
         } catch (err) {
-            addToast("Failed to remove member", "error");
+            addToast(t("chat.thePersonCouldNotBeRemoved"), "error");
         }
     };
 
@@ -293,9 +295,9 @@ export default function ChatPage() {
                 headers: { 'Content-Type': 'multipart/form-data' }
             });
             await handleSendMessage(undefined, res.data.url, res.data.type);
-            addToast("Attachment sent");
+            addToast(t("chat.fileSent"));
         } catch (err) {
-            addToast("Failed to upload file", "error");
+            addToast(t("chat.theFileCouldNotBeSent"), "error");
         }
         if (fileInputRef.current) fileInputRef.current.value = "";
     };
@@ -306,7 +308,7 @@ export default function ChatPage() {
             setEditingMessageId(null);
             setNewMessage("");
         } catch (err) {
-            addToast("Failed to edit message", "error");
+            addToast(t("chat.theMessageCouldNotBeChanged"), "error");
         }
     };
 
@@ -327,13 +329,13 @@ export default function ChatPage() {
         try {
             if (deleteTarget.type === 'message') {
                 await api.delete(`/chat/messages/${deleteTarget.id}`);
-                addToast("Message deleted");
+                addToast(t("chat.messageDeleted"));
             } else {
                 await api.delete(`/chat/conversations/${deleteTarget.id}`);
-                addToast("Conversation deleted");
+                addToast(t("chat.conversationDeleted"));
             }
         } catch (err) {
-            addToast(`Failed to delete ${deleteTarget.type}`, "error");
+            addToast(deleteTarget.type === "message" ? t("chat.theMessageCouldNotBeDeleted") : t("chat.theConversationCouldNotBeDeleted"), "error");
         } finally {
             setDeleteConfirmOpen(false);
             setDeleteTarget(null);
@@ -360,7 +362,7 @@ export default function ChatPage() {
     const getConversationName = (conv: Conversation) => {
         if (conv.name) return conv.name;
         const otherParticipants = conv.participants.filter(p => p.user.id !== user?.id);
-        if (otherParticipants.length === 0) return "Just You";
+        if (otherParticipants.length === 0) return t("chat.justYou");
         if (otherParticipants.length === 1) return `${otherParticipants[0].user.firstName} ${otherParticipants[0].user.lastName}`;
         return otherParticipants.map(p => p.user.firstName).join(", ");
     };
@@ -368,17 +370,17 @@ export default function ChatPage() {
     const activeConversation = conversations.find(c => c.id === activeConversationId);
 
     return (
-        <AppShell title="Team Chat" userName={user?.firstName} userRole={user?.role}>
+        <AppShell title={t("chat.messages")} userName={user?.firstName} userRole={user?.role}>
             <div className="flex h-[calc(100vh-10rem)] md:h-[calc(100vh-8rem)] bg-white rounded-xl md:rounded-2xl shadow-sm border border-gray-200 overflow-hidden relative">
 
                 {/* Sidebar */}
                 <div className={`${isSidebarVisibleOnMobile ? 'w-full flex' : 'hidden'} md:flex md:w-80 border-r border-gray-200 flex-col bg-gray-50/50 absolute inset-0 md:relative z-20`}>
                     <div className="p-4 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-gray-50/50 backdrop-blur-sm z-10">
-                        <h2 className="font-bold text-gray-800 text-lg">Messages</h2>
+                        <h2 className="font-bold text-gray-800 text-lg">{t("chat.messages2")}</h2>
                         <button
                             onClick={openNewChatModal}
                             className="p-2 bg-brand-green-100 text-brand-green-700 rounded-lg hover:bg-brand-green-200 transition-colors"
-                            title="New Chat"
+                            title={t("chat.newConversation")}
                         >
                             <Plus className="h-5 w-5" />
                         </button>
@@ -388,7 +390,7 @@ export default function ChatPage() {
                         <div className="relative">
                             <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
                             <input
-                                placeholder="Search chats..."
+                                placeholder={t("chat.searchConversations")}
                                 className="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-brand-green-500 focus:border-brand-green-500"
                             />
                         </div>
@@ -398,7 +400,7 @@ export default function ChatPage() {
                         {conversations.length === 0 ? (
                             <div className="p-8 text-center text-gray-400">
                                 <MessageSquare className="h-10 w-10 mx-auto mb-2 opacity-50" />
-                                <p className="text-sm">No conversations yet.</p>
+                                <p className="text-sm">{t("chat.noConversationsYet")}</p>
                             </div>
                         ) : (
                             conversations.map(conv => {
@@ -423,7 +425,7 @@ export default function ChatPage() {
                                                 <p className="text-xs text-gray-500 truncate mt-0.5">
                                                     {conv.messages && conv.messages.length > 0
                                                         ? conv.messages[conv.messages.length - 1].content
-                                                        : <span className="italic text-gray-400">No messages yet</span>}
+                                                        : <span className="italic text-gray-400">{t("chat.noMessagesYet")}</span>}
                                                 </p>
                                             </div>
                                         </div>
@@ -453,7 +455,7 @@ export default function ChatPage() {
                                     <div className="min-w-0">
                                         <h2 className="font-bold text-gray-900 truncate text-sm md:text-base">{getConversationName(activeConversation)}</h2>
                                         <p className="text-[10px] md:text-xs text-green-600 flex items-center gap-1">
-                                            <span className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-green-500 block"></span> Online
+                                            <span className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-green-500 block"></span> {t("chat.online")}
                                         </p>
                                     </div>
                                 </div>
@@ -461,12 +463,12 @@ export default function ChatPage() {
                                     <button
                                         onClick={activeConversation.isGroup ? toggleGroupSettings : handleDeleteConversation}
                                         className="p-2 hover:bg-gray-100 rounded-full transition-colors relative group"
-                                        title={activeConversation.isGroup ? "Group Settings" : "Delete Conversation"}
+                                        title={activeConversation.isGroup ? t("chat.groupSettings") : t("chat.deleteConversation")}
                                     >
                                         <MoreVertical className="h-5 w-5" />
                                         {!activeConversation.isGroup && (
                                             <div className="absolute right-0 top-10 w-32 bg-white shadow-xl rounded-lg p-1 hidden group-hover:block border border-gray-100">
-                                                <div className="text-xs text-red-600 px-2 py-1">Delete Chat</div>
+                                                <div className="text-xs text-red-600 px-2 py-1">{t("chat.deleteConversation2")}</div>
                                             </div>
                                         )}
                                     </button>
@@ -489,7 +491,7 @@ export default function ChatPage() {
                                                     {msg.isDeleted ? (
                                                         <div className="flex items-center gap-2">
                                                             <Trash className="h-3 w-3 opacity-50" />
-                                                            <span>This message was deleted</span>
+                                                            <span>{t("chat.thisMessageWasDeleted")}</span>
                                                         </div>
                                                     ) : (
                                                         <>
@@ -536,7 +538,7 @@ export default function ChatPage() {
                                                                             className={`flex items-center gap-2 p-2 rounded-lg w-full ${isMe ? 'bg-brand-green-700/50' : 'bg-gray-100'} hover:opacity-80 transition-opacity`}
                                                                         >
                                                                             <File className="h-4 w-4" />
-                                                                            <span className="truncate max-w-[150px] underline">Download File</span>
+                                                                            <span className="truncate max-w-[150px] underline">{t("chat.downloadFile")}</span>
                                                                             <Download className="h-4 w-4 ml-auto" />
                                                                         </button>
                                                                     )}
@@ -553,14 +555,14 @@ export default function ChatPage() {
                                                                             setNewMessage(msg.content);
                                                                         }}
                                                                         className="p-1 hover:bg-gray-100 rounded text-gray-600"
-                                                                        title="Edit"
+                                                                        title={t("common.edit2")}
                                                                     >
                                                                         <Edit className="h-3 w-3" />
                                                                     </button>
                                                                     <button
                                                                         onClick={() => handleDeleteMessage(msg.id)}
                                                                         className="p-1 hover:bg-red-50 rounded text-red-600"
-                                                                        title="Delete"
+                                                                        title={t("common.delete")}
                                                                     >
                                                                         <Trash className="h-3 w-3" />
                                                                     </button>
@@ -570,8 +572,8 @@ export default function ChatPage() {
                                                     )}
                                                 </div>
                                                 <p className={`text-[10px] text-gray-400 ${isMe ? 'text-right' : 'text-left'}`}>
-                                                    {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                                    {msg.updatedAt && msg.updatedAt !== msg.createdAt && <span className="ml-1 italic">(edited)</span>}
+                                                    {new Date(msg.createdAt).toTimeString().slice(0, 5)}
+                                                    {msg.updatedAt && msg.updatedAt !== msg.createdAt && <span className="ml-1 italic">{t("chat.edited")}</span>}
                                                 </p>
                                             </div>
                                         </div>
@@ -584,8 +586,8 @@ export default function ChatPage() {
                             <div className="p-3 md:p-4 bg-white border-t border-gray-200">
                                 {editingMessageId && (
                                     <div className="flex items-center justify-between text-[10px] md:text-xs text-gray-500 mb-2 px-2">
-                                        <span>Editing message...</span>
-                                        <button onClick={() => { setEditingMessageId(null); setNewMessage(""); }} className="hover:text-gray-700">Cancel</button>
+                                        <span>{t("chat.editingMessage")}</span>
+                                        <button onClick={() => { setEditingMessageId(null); setNewMessage(""); }} className="hover:text-gray-700">{t("common.cancel")}</button>
                                     </div>
                                 )}
                                 <form onSubmit={(e) => handleSendMessage(e)} className="flex gap-2 items-center">
@@ -599,7 +601,7 @@ export default function ChatPage() {
                                         type="button"
                                         onClick={() => fileInputRef.current?.click()}
                                         className="p-2 md:p-3 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-xl transition-all shrink-0"
-                                        title="Attach file"
+                                        title={t("chat.attachFile")}
                                     >
                                         <Paperclip className="h-5 w-5" />
                                     </button>
@@ -607,7 +609,7 @@ export default function ChatPage() {
                                         <input
                                             value={newMessage}
                                             onChange={e => setNewMessage(e.target.value)}
-                                            placeholder="Type message..."
+                                            placeholder={t("chat.writeAMessage")}
                                             className="w-full bg-transparent border-none focus:ring-0 focus:outline-none text-xs md:text-sm py-1 ring-0 outline-none placeholder:text-gray-500 text-gray-900"
                                         />
                                     </div>
@@ -626,15 +628,15 @@ export default function ChatPage() {
                             <div className="w-16 h-16 md:w-24 md:h-24 bg-gray-50 rounded-full flex items-center justify-center mb-4 md:mb-6">
                                 <MessageSquare className="h-8 w-8 md:h-12 md:w-12 text-gray-300" />
                             </div>
-                            <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-2">Welcome to Team Chat</h3>
+                            <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-2">{t("chat.messages3")}</h3>
                             <p className="max-w-xs md:max-w-md text-center text-xs md:text-sm text-gray-500">
-                                Select a conversation to start communicating with your team members instantly.
+                                {t("chat.chooseAConversationOrStartA")}
                             </p>
                             <button
                                 onClick={openNewChatModal}
                                 className="mt-6 md:mt-8 px-5 py-2.5 md:px-6 md:py-3 bg-brand-green-600 text-white rounded-xl font-medium hover:bg-brand-green-700 transition-all shadow-lg"
                             >
-                                Start New Conversation
+                                {t("chat.startAConversation")}
                             </button>
                         </div>
                     )}
@@ -645,13 +647,13 @@ export default function ChatPage() {
                     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
                         <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
                             <div className="px-6 py-4 border-b border-gray-100">
-                                <h3 className="text-lg font-bold text-gray-900">New Message</h3>
-                                <p className="text-sm text-gray-500">Select users to start a conversation</p>
+                                <h3 className="text-lg font-bold text-gray-900">{t("chat.newMessage")}</h3>
+                                <p className="text-sm text-gray-500">{t("chat.chooseWhoToWriteTo")}</p>
                             </div>
                             <div className="p-4 max-h-[50vh] overflow-y-auto">
                                 <div className="mb-4">
                                     <input
-                                        placeholder="Search people..."
+                                        placeholder={t("chat.searchPeople")}
                                         value={searchQuery}
                                         onChange={e => setSearchQuery(e.target.value)}
                                         className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-green-500"
@@ -673,7 +675,7 @@ export default function ChatPage() {
                                                 </div>
                                                 <div className="min-w-0">
                                                     <div className="text-sm font-medium text-gray-900 truncate">{u.firstName} {u.lastName}</div>
-                                                    <div className="text-xs text-gray-500 truncate">{u.email}</div>
+                                                    <div className="text-xs text-gray-500 truncate">{tEnum("role", u.role)}</div>
                                                 </div>
                                             </label>
                                         ))}
@@ -684,14 +686,14 @@ export default function ChatPage() {
                                     onClick={() => setIsNewChatModalOpen(false)}
                                     className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 rounded-lg"
                                 >
-                                    Cancel
+                                    {t("common.cancel")}
                                 </button>
                                 <button
                                     onClick={handleCreateConversation}
                                     disabled={selectedUserIds.length === 0}
                                     className="px-6 py-2 text-sm font-medium text-white bg-brand-green-600 hover:bg-brand-green-700 rounded-lg shadow-md"
                                 >
-                                    {selectedUserIds.length > 1 ? "Create Group" : "Start Chat"}
+                                    {selectedUserIds.length > 1 ? t("chat.createGroup") : t("chat.startConversation")}
                                 </button>
                             </div>
                         </div>
@@ -703,12 +705,12 @@ export default function ChatPage() {
                     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
                         <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
                             <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
-                                <h3 className="text-lg font-bold text-gray-900">Group Settings</h3>
+                                <h3 className="text-lg font-bold text-gray-900">{t("chat.groupSettings")}</h3>
                                 <button onClick={() => setIsGroupSettingsOpen(false)} className="text-gray-400 hover:text-gray-600"><X className="h-5 w-5" /></button>
                             </div>
                             <div className="p-6">
                                 <div className="mb-6">
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">Group Name</label>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">{t("chat.groupName")}</label>
                                     <div className="flex gap-2">
                                         <input
                                             value={groupName}
@@ -719,33 +721,33 @@ export default function ChatPage() {
                                             onClick={handleUpdateGroup}
                                             className="px-4 py-2 bg-brand-green-600 text-white rounded-lg hover:bg-brand-green-700"
                                         >
-                                            Save
+                                            {t("chat.save")}
                                         </button>
                                     </div>
                                 </div>
 
                                 <div>
                                     <div className="flex justify-between items-center mb-3">
-                                        <h4 className="text-sm font-medium text-gray-700">Members ({activeConversation.participants.length})</h4>
+                                        <h4 className="text-sm font-medium text-gray-700">{t("chat.members", { 0: activeConversation.participants.length })}</h4>
                                         <button
                                             onClick={() => {
                                                 setIsGroupSettingsOpen(false);
                                                 const loadUsers = async () => {
                                                     try {
-                                                        const res = await api.get('/users');
+                                                        const res = await api.get('/users/directory');
                                                         const currentIds = activeConversation.participants.map(p => p.user.id);
                                                         const others = res.data.filter((u: User) => !currentIds.includes(u.id));
                                                         setAvailableUsers(others);
                                                         setIsAddMemberOpen(true);
                                                     } catch (err) {
-                                                        addToast("Failed to load users", "error");
+                                                        addToast(t("chat.theListOfPeopleCouldNot"), "error");
                                                     }
                                                 };
                                                 loadUsers();
                                             }}
                                             className="text-xs text-brand-green-600 hover:text-brand-green-700 flex items-center gap-1 font-medium"
                                         >
-                                            <UserPlus className="h-3 w-3" /> Add Member
+                                            <UserPlus className="h-3 w-3" /> {t("chat.addPeople")}
                                         </button>
                                     </div>
                                     <div className="space-y-2 max-h-[30vh] overflow-y-auto">
@@ -757,7 +759,7 @@ export default function ChatPage() {
                                                     </div>
                                                     <div className="min-w-0">
                                                         <p className="text-sm font-medium text-gray-900 truncate">{p.user.firstName} {p.user.lastName}</p>
-                                                        <p className="text-[10px] text-gray-400 truncate">{p.user.email}</p>
+                                                        <p className="text-[10px] text-gray-400 truncate">{tEnum("role", p.user.role)}</p>
                                                     </div>
                                                 </div>
                                                 {p.user.id !== user.id && (
@@ -777,7 +779,7 @@ export default function ChatPage() {
                                             onClick={() => { setIsGroupSettingsOpen(false); handleDeleteConversation(); }}
                                             className="flex items-center gap-2 text-red-600 hover:text-red-700 font-medium text-sm px-4 py-2 hover:bg-red-50 rounded-lg transition-colors"
                                         >
-                                            <Trash className="h-4 w-4" /> Delete Group
+                                            <Trash className="h-4 w-4" /> {t("chat.deleteGroup")}
                                         </button>
                                     </div>
                                 </div>
@@ -791,11 +793,11 @@ export default function ChatPage() {
                     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
                         <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
                             <div className="px-6 py-4 border-b border-gray-100">
-                                <h3 className="text-lg font-bold text-gray-900">Add Members</h3>
+                                <h3 className="text-lg font-bold text-gray-900">{t("chat.addPeople2")}</h3>
                             </div>
                             <div className="p-4 max-h-[50vh] overflow-y-auto">
                                 {availableUsers.length === 0 ? (
-                                    <p className="text-center text-gray-500 py-4 text-sm">No other users to add.</p>
+                                    <p className="text-center text-gray-500 py-4 text-sm">{t("chat.thereIsNobodyElseToAdd")}</p>
                                 ) : (
                                     availableUsers.map(u => (
                                         <label key={u.id} className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-lg cursor-pointer">
@@ -810,7 +812,7 @@ export default function ChatPage() {
                                             </div>
                                             <div className="min-w-0">
                                                 <div className="text-sm font-medium text-gray-900 truncate">{u.firstName} {u.lastName}</div>
-                                                <div className="text-xs text-gray-500 truncate">{u.email}</div>
+                                                <div className="text-xs text-gray-500 truncate">{tEnum("role", u.role)}</div>
                                             </div>
                                         </label>
                                     ))
@@ -821,14 +823,14 @@ export default function ChatPage() {
                                     onClick={() => { setIsAddMemberOpen(false); setSelectedUserIds([]); }}
                                     className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 rounded-lg"
                                 >
-                                    Cancel
+                                    {t("common.cancel")}
                                 </button>
                                 <button
                                     onClick={handleAddMembers}
                                     disabled={selectedUserIds.length === 0}
                                     className="px-6 py-2 text-sm font-medium text-white bg-brand-green-600 hover:bg-brand-green-700 rounded-lg shadow-md"
                                 >
-                                    Add Members
+                                    {t("chat.addPeople2")}
                                 </button>
                             </div>
                         </div>
@@ -842,22 +844,22 @@ export default function ChatPage() {
                             <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
                                 <Trash className="h-6 w-6 text-red-600" />
                             </div>
-                            <h3 className="text-lg font-bold text-gray-900 mb-2">Confirm Delete</h3>
+                            <h3 className="text-lg font-bold text-gray-900 mb-2">{t("chat.confirmDeletion")}</h3>
                             <p className="text-sm text-gray-500 mb-6">
-                                Are you sure you want to delete this {deleteTarget?.type}? This action cannot be undone.
+                                {deleteTarget?.type === "message" ? t("chat.deleteThisMessageThisCannotBe") : t("chat.deleteThisConversationAndAllIts")}
                             </p>
                             <div className="flex gap-3">
                                 <button
                                     onClick={() => { setDeleteConfirmOpen(false); setDeleteTarget(null); }}
                                     className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
                                 >
-                                    Cancel
+                                    {t("common.cancel")}
                                 </button>
                                 <button
                                     onClick={confirmDelete}
                                     className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors shadow-lg shadow-red-600/20"
                                 >
-                                    Delete
+                                    {t("common.delete")}
                                 </button>
                             </div>
                         </div>
@@ -887,7 +889,7 @@ export default function ChatPage() {
                         </button>
                         <img
                             src={viewerImageUrl}
-                            alt="Full size"
+                            alt={t("chat.fullSize")}
                             className="max-w-full max-h-full object-contain animate-in zoom-in-95"
                             onClick={(e) => e.stopPropagation()}
                         />

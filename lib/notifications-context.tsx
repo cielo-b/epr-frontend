@@ -13,6 +13,8 @@ interface Notification {
     type: string;
     isRead: boolean;
     createdAt: string;
+    /** Title and message in en/fr/rw, when the server provided them. */
+    translations?: { title: Record<string, string>; message: Record<string, string> } | null;
 }
 
 interface NotificationsContextValue {
@@ -81,7 +83,7 @@ export const NotificationsProvider = ({ children }: { children: React.ReactNode 
 
                 const socketUrl = getSocketUrl(API_URL);
                 const newSocket = io(socketUrl + "/notifications", {
-                    query: { userId },
+                    auth: { token: authService.getToken() },
                     transports: ["websocket"],
                     reconnectionAttempts: 5,
                 });

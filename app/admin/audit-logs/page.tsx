@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { authService, User } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import api from "@/lib/api";
+import { fmtDate, t, tEnum } from "@/lib/i18n";
 import {
     ShieldAlert,
     Search,
@@ -25,7 +26,10 @@ interface AuditLog {
     module: string;
     description: string;
     timestamp: string;
-    actor: { firstName: string; lastName: string };
+    actor?: { firstName: string; lastName: string } | null;
+    actorName?: string | null;
+    outcome?: string | null;
+    ipAddress?: string | null;
     payload: any;
 }
 
@@ -41,7 +45,7 @@ export default function AuditLogsPage() {
 
     useEffect(() => {
         const currentUser = authService.getUser();
-        if (!currentUser || !['SUPERADMIN', 'SYNOD_ADMIN'].includes(currentUser.role)) {
+        if (!currentUser || !authService.can('AUDIT_LOGS', 'VIEW')) {
             router.push("/epr-dashboard");
             return;
         }
@@ -79,8 +83,8 @@ export default function AuditLogsPage() {
 
     return (
         <AppShell
-            title="System Audit Vault"
-            subtitle="Immutable activity tracking and compliance monitoring"
+            title={t("auditLog.activityLog")}
+            subtitle={t("auditLog.whoDidWhatInTheSystem")}
             userName={`${user.firstName} ${user.lastName}`}
             userRole={user.role}
             onLogout={() => { authService.logout(); router.push("/login"); }}
@@ -90,7 +94,7 @@ export default function AuditLogsPage() {
                 {/* Filters */}
                 <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col md:flex-row gap-4 items-center">
                     <div className="flex-1 text-sm font-bold text-gray-400 uppercase tracking-widest px-2">
-                        Showing Latest 100 System Events
+                        {t("auditLog.latest100Entries")}
                     </div>
                     <div className="flex gap-2">
                         <select
@@ -98,22 +102,36 @@ export default function AuditLogsPage() {
                             onChange={(e) => setFilterModule(e.target.value)}
                             className="px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-xs font-bold outline-none"
                         >
-                            <option value="">All Modules</option>
-                            <option value="CLERGY">Clergy</option>
-                            <option value="MEMBERS">Members</option>
-                            <option value="EXPENSES">Expenses</option>
-                            <option value="PARISHES">Parishes</option>
+                            <option value="">{t("auditLog.allAreas")}</option>
+                            <option value="auth">{t("auditLog.signIns")}</option>
+                            <option value="members">{t("common.members")}</option>
+                            <option value="clergy">{t("common.clergy")}</option>
+                            <option value="contributions">{t("common.offeringsAndContributions")}</option>
+                            <option value="expenses">{t("common.expenses")}</option>
+                            <option value="sacraments">{t("common.sacraments")}</option>
+                            <option value="events">{t("common.events")}</option>
+                            <option value="presbyteries">{t("common.presbyteries")}</option>
+                            <option value="parishes">{t("common.parishes")}</option>
+                            <option value="communities">{t("common.communities")}</option>
+                            <option value="users">{t("common.users")}</option>
+                            <option value="settings">{t("common.settings")}</option>
+                            <option value="data">{t("auditLog.importExport")}</option>
                         </select>
                         <select
                             value={filterAction}
                             onChange={(e) => setFilterAction(e.target.value)}
                             className="px-4 py-2 bg-gray-50 border border-gray-100 rounded-xl text-xs font-bold outline-none"
                         >
-                            <option value="">All Actions</option>
-                            <option value="CREATE">Create</option>
-                            <option value="UPDATE">Update</option>
-                            <option value="DELETE">Delete</option>
-                            <option value="IMPORT">Import</option>
+                            <option value="">{t("auditLog.allActions")}</option>
+                            <option value="LOGIN">{t("auditLog.signIn")}</option>
+                            <option value="CREATE">{t("common.add")}</option>
+                            <option value="UPDATE">{t("common.edit")}</option>
+                            <option value="DELETE">{t("common.delete")}</option>
+                            <option value="APPROVE">{t("common.approve")}</option>
+                            <option value="REJECT">{t("common.reject")}</option>
+                            <option value="PAY">{t("auditLog.payment")}</option>
+                            <option value="TRANSFER">{t("common.transfer")}</option>
+                            <option value="IMPORT">{t("auditLog.import")}</option>
                         </select>
                         <button
                             onClick={loadLogs}
@@ -129,10 +147,10 @@ export default function AuditLogsPage() {
                     <table className="w-full text-left">
                         <thead>
                             <tr className="bg-gray-50 border-b border-gray-100">
-                                <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">Timestamp</th>
-                                <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">Actor</th>
-                                <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">Module / Action</th>
-                                <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">Description</th>
+                                <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">{t("auditLog.when")}</th>
+                                <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">{t("auditLog.who")}</th>
+                                <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">{t("auditLog.areaAction")}</th>
+                                <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">{t("common.description")}</th>
                                 <th className="px-6 py-4 text-right"></th>
                             </tr>
                         </thead>
@@ -144,21 +162,21 @@ export default function AuditLogsPage() {
                                     <td className="px-6 py-5">
                                         <div className="flex items-center gap-2 text-xs font-bold text-gray-900">
                                             <Clock className="h-3.5 w-3.5 text-gray-300" />
-                                            {new Date(log.timestamp).toLocaleString()}
+                                            {fmtDate(log.timestamp, true)}
                                         </div>
                                     </td>
                                     <td className="px-6 py-5">
                                         <div className="flex items-center gap-2">
                                             <div className="h-8 w-8 bg-gray-100 rounded-full flex items-center justify-center text-[10px] font-black text-gray-500">
-                                                {log.actor?.firstName[0]}{log.actor?.lastName[0]}
+                                                {(log.actor?.firstName || log.actorName || '?')[0]}{(log.actor?.lastName || '')[0] || ''}
                                             </div>
-                                            <span className="text-sm font-black text-gray-700">{log.actor?.firstName} {log.actor?.lastName}</span>
+                                            <span className="text-sm font-black text-gray-700">{log.actor ? `${log.actor.firstName} ${log.actor.lastName}` : (log.actorName || (log.outcome === 'failure' ? t("auditLog.failedSignIn") : t("auditLog.system")))}</span>
                                         </div>
                                     </td>
                                     <td className="px-6 py-5">
                                         <div className="flex items-center gap-2">
-                                            <span className="text-[10px] font-black text-gray-400 uppercase tracking-tighter">{log.module}</span>
-                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${getActionColor(log.action)}`}>{log.action}</span>
+                                            <span className="text-[10px] font-black text-gray-400 uppercase tracking-tighter">{tEnum("auditModule", log.module)}</span>
+                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${getActionColor(log.action)}`}>{tEnum("auditAction", log.action)}</span>
                                         </div>
                                     </td>
                                     <td className="px-6 py-5">
@@ -184,7 +202,7 @@ export default function AuditLogsPage() {
                             <div>
                                 <h2 className="text-xl font-black text-gray-900 uppercase tracking-tighter flex items-center gap-2">
                                     <ShieldAlert className="h-6 w-6 text-red-600" />
-                                    Audit Event Details
+                                    {t("auditLog.entryDetails")}
                                 </h2>
                             </div>
                             <button onClick={() => setSelectedLog(null)} className="p-2 hover:bg-white rounded-full transition-all">
@@ -195,25 +213,25 @@ export default function AuditLogsPage() {
                         <div className="p-8 space-y-6">
                             <div className="grid grid-cols-2 gap-6 bg-gray-50 p-6 rounded-2xl border border-gray-100">
                                 <div className="space-y-1">
-                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Module</span>
-                                    <p className="font-bold text-gray-900">{selectedLog.module}</p>
+                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t("common.area")}</span>
+                                    <p className="font-bold text-gray-900">{tEnum("auditModule", selectedLog.module)}</p>
                                 </div>
                                 <div className="space-y-1">
-                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Operation</span>
-                                    <p className="font-bold text-gray-900">{selectedLog.action}</p>
+                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t("auditLog.action")}</span>
+                                    <p className="font-bold text-gray-900">{tEnum("auditAction", selectedLog.action)}</p>
                                 </div>
                                 <div className="space-y-1">
-                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Timestamp</span>
-                                    <p className="text-sm font-bold text-gray-700">{new Date(selectedLog.timestamp).toLocaleString()}</p>
+                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t("auditLog.when")}</span>
+                                    <p className="text-sm font-bold text-gray-700">{fmtDate(selectedLog.timestamp, true)}</p>
                                 </div>
                                 <div className="space-y-1">
-                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Log Identifier</span>
+                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t("auditLog.entryNumber")}</span>
                                     <p className="text-[10px] font-mono font-bold text-gray-400">{selectedLog.id}</p>
                                 </div>
                             </div>
 
                             <div className="space-y-2">
-                                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Action Summary</span>
+                                <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">{t("auditLog.summary")}</span>
                                 <div className="p-4 bg-white border border-gray-100 rounded-2xl text-sm text-gray-600 leading-relaxed">
                                     {selectedLog.description}
                                 </div>
@@ -221,7 +239,7 @@ export default function AuditLogsPage() {
 
                             <div className="space-y-2">
                                 <div className="flex justify-between items-center px-1">
-                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Payload Data</span>
+                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">{t("auditLog.dataSent")}</span>
                                     <FileJson className="h-4 w-4 text-gray-300" />
                                 </div>
                                 <div className="p-4 bg-gray-900 rounded-2xl overflow-hidden">
@@ -233,7 +251,7 @@ export default function AuditLogsPage() {
                         </div>
 
                         <div className="px-8 pb-8 pt-2">
-                            <button onClick={() => setSelectedLog(null)} className="btn-outline w-full py-4 text-xs tracking-widest">ACKNOWLEDGE</button>
+                            <button onClick={() => setSelectedLog(null)} className="btn-outline w-full py-4 text-xs tracking-widest">{t("auditLog.close")}</button>
                         </div>
                     </div>
                 </div>

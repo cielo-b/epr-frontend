@@ -1,10 +1,13 @@
 "use client";
+import { t, tEnum } from "@/lib/i18n";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authService, User } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import api from "@/lib/api";
+import { clean, apiError, ageOn } from "@/lib/forms";
+import { downloadFile } from "@/lib/files";
 import { useToast } from "@/components/ToastProvider";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { TableSkeleton } from "@/components/Skeleton";
@@ -43,15 +46,15 @@ interface Member {
     phone?: string;
     email?: string;
     address?: string;
-    occupations?: string;
+    occupation?: string;
+    membershipDate?: string;
+    consentGiven?: boolean;
+    guardianName?: string;
     parishId: string;
     communityId?: string;
-    status: "ACTIVE" | "INACTIVE" | "DECEASED" | "TRANSFERRED";
-    isBaptized: boolean;
+    status: "active" | "inactive" | "deceased" | "transferred";
     baptismDate?: string;
-    isConfirmed: boolean;
     confirmationDate?: string;
-    isMarried: boolean;
     marriageDate?: string;
     photoUrl?: string;
     parish?: { name: string };
@@ -79,21 +82,24 @@ export default function MembersPage() {
     const [formData, setFormData] = useState({
         firstName: "",
         lastName: "",
-        gender: "MALE",
+        gender: "male",
         dateOfBirth: "",
+        membershipDate: new Date().toISOString().slice(0, 10),
         phone: "",
         email: "",
         address: "",
-        occupations: "",
+        occupation: "",
         parishId: "",
         communityId: "",
-        status: "ACTIVE",
+        status: "active",
         isBaptized: false,
         baptismDate: "",
         isConfirmed: false,
         confirmationDate: "",
         isMarried: false,
         marriageDate: "",
+        consentGiven: false,
+        guardianName: "",
     });
 
     useEffect(() => {
@@ -142,7 +148,7 @@ export default function MembersPage() {
         }
         setLoading(true);
         try {
-            const res = await api.get(`/members/search?q=${searchQuery}`);
+            const res = await api.get(`/members/search?q=${encodeURIComponent(searchQuery)}`);
             setMembers(res.data);
         } catch (error) {
             console.error("Search failed:", error);
@@ -170,17 +176,25 @@ export default function MembersPage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         try {
+            // Sacrament dates are sent only when the matching box is ticked.
+            const payload = clean({
+                ...formData,
+                baptismDate: formData.isBaptized ? formData.baptismDate : "",
+                confirmationDate: formData.isConfirmed ? formData.confirmationDate : "",
+                marriageDate: formData.isMarried ? formData.marriageDate : "",
+                consentDate: formData.consentGiven ? new Date().toISOString().slice(0, 10) : "",
+            }, ["isBaptized", "isConfirmed", "isMarried"]);
             if (editingMember) {
-                await api.patch(`/members/${editingMember.id}`, formData);
+                await api.patch(`/members/${editingMember.id}`, payload);
             } else {
-                await api.post("/members", formData);
+                await api.post("/members", payload);
             }
             setShowModal(false);
             resetForm();
             loadInitialData();
-            addToast(`Member ${editingMember ? 'updated' : 'registered'} successfully!`, "success");
+            addToast(editingMember ? t("members.memberSDetailsSaved") : t("members.memberRegistered"), "success");
         } catch (error: any) {
-            addToast(error.response?.data?.message || "Operation failed", "error");
+            addToast(apiError(error), "error");
         }
     };
 
@@ -188,21 +202,24 @@ export default function MembersPage() {
         setFormData({
             firstName: "",
             lastName: "",
-            gender: "MALE",
+            gender: "male",
             dateOfBirth: "",
+            membershipDate: new Date().toISOString().slice(0, 10),
             phone: "",
             email: "",
             address: "",
-            occupations: "",
+            occupation: "",
             parishId: "",
             communityId: "",
-            status: "ACTIVE",
+            status: "active",
             isBaptized: false,
             baptismDate: "",
             isConfirmed: false,
             confirmationDate: "",
             isMarried: false,
             marriageDate: "",
+            consentGiven: false,
+            guardianName: "",
         });
         setEditingMember(null);
     };
@@ -214,26 +231,33 @@ export default function MembersPage() {
             lastName: m.lastName,
             gender: m.gender,
             dateOfBirth: m.dateOfBirth?.split('T')[0] || "",
+            membershipDate: m.membershipDate?.split('T')[0] || "",
             phone: m.phone || "",
             email: m.email || "",
             address: m.address || "",
-            occupations: m.occupations || "",
+            occupation: m.occupation || "",
             parishId: m.parishId,
             communityId: m.communityId || "",
             status: m.status,
-            isBaptized: m.isBaptized,
+            isBaptized: !!m.baptismDate,
             baptismDate: m.baptismDate?.split('T')[0] || "",
-            isConfirmed: m.isConfirmed,
+            isConfirmed: !!m.confirmationDate,
             confirmationDate: m.confirmationDate?.split('T')[0] || "",
-            isMarried: m.isMarried,
+            isMarried: !!m.marriageDate,
             marriageDate: m.marriageDate?.split('T')[0] || "",
+            consentGiven: !!m.consentGiven,
+            guardianName: m.guardianName || "",
         });
         loadCommunities(m.parishId);
         setShowModal(true);
     };
 
     const handleExport = async () => {
-        window.location.href = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/data/template/members`;
+        try {
+            await downloadFile('/data/template/members', 'members_template.xlsx');
+        } catch (error) {
+            addToast(apiError(error, t("members.theDownloadFailed")), "error");
+        }
     };
 
     const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -248,10 +272,16 @@ export default function MembersPage() {
             const res = await api.post('/data/import/members', formData, {
                 headers: { 'Content-Type': 'multipart/form-data' }
             });
-            addToast(`Import Successful! ${res.data.success} members added to registry.`, "success");
+            const { success, failed, errors } = res.data;
+            addToast(
+                failed
+                    ? t("members.importedRejectedFirstRow", { 0: success, 1: failed, 2: errors[0]?.row, 3: errors[0]?.error })
+                    : t("members.membersImported", { 0: success }),
+                failed ? "error" : "success",
+            );
             loadInitialData();
         } catch (error: any) {
-            addToast(error.response?.data?.message || "Import failed", "error");
+            addToast(apiError(error, t("members.theImportFailed")), "error");
         } finally {
             setLoading(false);
         }
@@ -263,20 +293,20 @@ export default function MembersPage() {
             await api.delete(`/members/${id}`);
             setConfirmDelete({ id: "", isOpen: false });
             loadInitialData();
-            addToast("Member record removed from active registry.", "info");
+            addToast(t("members.memberRemovedFromTheRegister"), "info");
         } catch (error) {
-            addToast("Failed to remove member record.", "error");
+            addToast(t("members.theMemberCouldNotBeRemoved"), "error");
         } finally {
             setIsActionLoading(false);
         }
     };
 
     const getStatusColor = (status: string) => {
-        switch (status) {
-            case "ACTIVE": return "bg-green-100 text-green-700";
-            case "INACTIVE": return "bg-gray-100 text-gray-700";
-            case "DECEASED": return "bg-red-100 text-red-700";
-            case "TRANSFERRED": return "bg-blue-100 text-blue-700";
+        switch (status?.toLowerCase()) {
+            case "active": return "bg-green-100 text-green-700";
+            case "inactive": return "bg-gray-100 text-gray-700";
+            case "deceased": return "bg-red-100 text-red-700";
+            case "transferred": return "bg-blue-100 text-blue-700";
             default: return "bg-gray-100 text-gray-700";
         }
     };
@@ -285,8 +315,8 @@ export default function MembersPage() {
 
     return (
         <AppShell
-            title="Members Registry"
-            subtitle="Comprehensive database of all church members"
+            title={t("members.members")}
+            subtitle={t("members.theRegisterOfChurchMembers")}
             userName={`${user.firstName} ${user.lastName}`}
             userRole={user.role}
             onLogout={() => { authService.logout(); router.push("/login"); }}
@@ -299,7 +329,7 @@ export default function MembersPage() {
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
                             <input
                                 type="text"
-                                placeholder="Search by name or member ID..."
+                                placeholder={t("members.searchByNameOrMemberNumber")}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 onKeyPress={(e) => e.key === "Enter" && handleSearch()}
@@ -307,7 +337,7 @@ export default function MembersPage() {
                             />
                         </div>
                         <button onClick={handleSearch} className="px-6 py-2.5 bg-gray-900 text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-black transition-all active:scale-95 shadow-sm">
-                            Search
+                            {t("common.search")}
                         </button>
                     </div>
 
@@ -329,11 +359,11 @@ export default function MembersPage() {
                         <button
                             onClick={handleExport}
                             className="p-3 text-gray-400 hover:text-epr-green-600 hover:bg-epr-green-50 bg-white border border-gray-200 rounded-xl transition-all shadow-sm"
-                            title="Download Excel Template"
+                            title={t("common.downloadTheExcelTemplate")}
                         >
                             <Download className="h-5 w-5" />
                         </button>
-                        <label className="p-3 text-gray-400 hover:text-purple-600 hover:bg-purple-50 bg-white border border-gray-200 rounded-xl transition-all cursor-pointer shadow-sm" title="Bulk Import Members">
+                        <label className="p-3 text-gray-400 hover:text-purple-600 hover:bg-purple-50 bg-white border border-gray-200 rounded-xl transition-all cursor-pointer shadow-sm" title={t("members.importFromExcel")}>
                             <Upload className="h-5 w-5" />
                             <input type="file" className="hidden" accept=".xlsx,.xls" onChange={handleImport} />
                         </label>
@@ -342,7 +372,7 @@ export default function MembersPage() {
                             className="btn-epr"
                         >
                             <Plus className="h-5 w-5 mr-2" />
-                            Registry Member
+                            {t("members.registerAMember")}
                         </button>
                     </div>
                 </div>
@@ -351,41 +381,41 @@ export default function MembersPage() {
                 <div className="bg-white border border-gray-100 rounded-xl p-6 shadow-sm">
                     <div className="flex items-center gap-2 mb-4 text-gray-900 font-bold">
                         <Filter className="h-5 w-5 text-epr-green-600" />
-                        Registry Filters
+                        {t("members.filters")}
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest px-1">Parish</label>
+                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest px-1">{t("common.parish")}</label>
                             <select
                                 value={filterParish}
                                 onChange={(e) => setFilterParish(e.target.value)}
                                 className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:border-epr-green-500 transition-all outline-none text-sm font-medium"
                             >
-                                <option value="">All Parishes</option>
+                                <option value="">{t("common.allParishes")}</option>
                                 {parishes.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                             </select>
                         </div>
                         <div className="space-y-1.5">
-                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest px-1">Status</label>
+                            <label className="text-xs font-bold text-gray-500 uppercase tracking-widest px-1">{t("common.status")}</label>
                             <select
                                 value={filterStatus}
                                 onChange={(e) => setFilterStatus(e.target.value)}
                                 className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-epr-green-500 transition-all outline-none"
                             >
-                                <option value="">All Statuses</option>
-                                <option value="ACTIVE">Active</option>
-                                <option value="INACTIVE">Inactive</option>
-                                <option value="DECEASED">Deceased</option>
-                                <option value="TRANSFERRED">Transferred</option>
+                                <option value="">{t("members.allStatuses")}</option>
+                                <option value="active">{t("common.active")}</option>
+                                <option value="inactive">{t("common.inactive")}</option>
+                                <option value="deceased">{t("members.deceased")}</option>
+                                <option value="transferred">{t("members.movedToAnotherChurch")}</option>
                             </select>
                         </div>
                         <div className="flex items-end gap-2">
-                            <button onClick={handleFilter} className="flex-1 py-2.5 bg-gray-900 text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-black transition-all active:scale-95 shadow-sm">Apply</button>
+                            <button onClick={handleFilter} className="flex-1 py-2.5 bg-gray-900 text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-black transition-all active:scale-95 shadow-sm">{t("common.apply")}</button>
                             <button
                                 onClick={() => { setFilterParish(""); setFilterStatus(""); loadInitialData(); }}
                                 className="flex-1 py-2.5 bg-gray-100 text-gray-500 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-gray-200 transition-all active:scale-95 shadow-sm"
                             >
-                                Clear
+                                {t("common.clear")}
                             </button>
                         </div>
                     </div>
@@ -406,7 +436,7 @@ export default function MembersPage() {
                                             {m.firstName[0]}{m.lastName[0]}
                                         </div>
                                         <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider ${getStatusColor(m.status)}`}>
-                                            {m.status}
+                                            {tEnum("memberStatus", m.status)}
                                         </span>
                                     </div>
 
@@ -434,9 +464,9 @@ export default function MembersPage() {
 
                                     <div className="flex gap-2 pt-4 border-t border-gray-100">
                                         <div className="flex gap-1">
-                                            <Award className={`h-4 w-4 ${m.isBaptized ? 'text-blue-500' : 'text-gray-200'}`} title="Baptized" />
-                                            <UserCheck className={`h-4 w-4 ${m.isConfirmed ? 'text-epr-green-600' : 'text-gray-200'}`} title="Confirmed" />
-                                            <Heart className={`h-4 w-4 ${m.isMarried ? 'text-red-500' : 'text-gray-200'}`} title="Married" />
+                                            <span title={t("members.baptized")}><Award className={`h-4 w-4 ${m.baptismDate ? 'text-blue-500' : 'text-gray-200'}`} /></span>
+                                            <span title={t("members.confirmed")}><UserCheck className={`h-4 w-4 ${m.confirmationDate ? 'text-epr-green-600' : 'text-gray-200'}`} /></span>
+                                            <span title={t("members.marriedInChurch")}><Heart className={`h-4 w-4 ${m.marriageDate ? 'text-red-500' : 'text-gray-200'}`} /></span>
                                         </div>
                                         <div className="flex-1"></div>
                                         <button onClick={() => handleEdit(m)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors">
@@ -452,7 +482,7 @@ export default function MembersPage() {
                         {!loading && members.length === 0 && (
                             <div className="col-span-full py-20 text-center flex flex-col items-center">
                                 <Users className="h-16 w-16 text-gray-200 mb-4" />
-                                <p className="text-gray-500 font-medium">No members found in the registry.</p>
+                                <p className="text-gray-500 font-medium">{t("members.noMembersFound")}</p>
                             </div>
                         )}
                     </div>
@@ -462,12 +492,12 @@ export default function MembersPage() {
                             <table className="w-full text-left">
                                 <thead>
                                     <tr className="bg-gray-50 border-b border-gray-200">
-                                        <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">Member Info</th>
-                                        <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">Affiliation</th>
-                                        <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">Sacraments</th>
-                                        <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">Contact</th>
-                                        <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">Status</th>
-                                        <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em] text-right">Actions</th>
+                                        <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">{t("members.member")}</th>
+                                        <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">{t("members.parishCommunity")}</th>
+                                        <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">{t("common.sacraments")}</th>
+                                        <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">{t("members.contact")}</th>
+                                        <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em]">{t("common.status")}</th>
+                                        <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-[0.2em] text-right">{t("common.actions")}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
@@ -492,13 +522,13 @@ export default function MembersPage() {
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div className="text-sm font-semibold text-gray-700">{m.parish?.name}</div>
-                                                <div className="text-xs text-gray-500">{m.community?.name || "No Community"}</div>
+                                                <div className="text-xs text-gray-500">{m.community?.name || t("members.noCommunity")}</div>
                                             </td>
                                             <td className="px-6 py-4">
                                                 <div className="flex gap-1.5">
-                                                    <Award className={`h-4 w-4 ${m.isBaptized ? 'text-blue-500' : 'text-gray-200'}`} />
-                                                    <UserCheck className={`h-4 w-4 ${m.isConfirmed ? 'text-epr-green-600' : 'text-gray-200'}`} />
-                                                    <Heart className={`h-4 w-4 ${m.isMarried ? 'text-red-500' : 'text-gray-200'}`} />
+                                                    <Award className={`h-4 w-4 ${m.baptismDate ? 'text-blue-500' : 'text-gray-200'}`} />
+                                                    <UserCheck className={`h-4 w-4 ${m.confirmationDate ? 'text-epr-green-600' : 'text-gray-200'}`} />
+                                                    <Heart className={`h-4 w-4 ${m.marriageDate ? 'text-red-500' : 'text-gray-200'}`} />
                                                 </div>
                                             </td>
                                             <td className="px-6 py-4">
@@ -515,7 +545,7 @@ export default function MembersPage() {
                                             </td>
                                             <td className="px-6 py-4">
                                                 <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider ${getStatusColor(m.status)}`}>
-                                                    {m.status}
+                                                    {tEnum("memberStatus", m.status)}
                                                 </span>
                                             </td>
                                             <td className="px-6 py-4 text-right">
@@ -536,7 +566,7 @@ export default function MembersPage() {
                         {!loading && members.length === 0 && (
                             <div className="py-20 text-center flex flex-col items-center">
                                 <Users className="h-16 w-16 text-gray-200 mb-4" />
-                                <p className="text-gray-500 font-medium">No members found in the registry.</p>
+                                <p className="text-gray-500 font-medium">{t("members.noMembersFound")}</p>
                             </div>
                         )}
                     </div>
@@ -549,8 +579,8 @@ export default function MembersPage() {
                     <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
                         <div className="sticky top-0 bg-white border-b border-gray-100 px-8 py-6 flex justify-between items-center bg-white/90 backdrop-blur-md z-10">
                             <div>
-                                <h2 className="text-2xl font-bold text-gray-900">{editingMember ? "Update Record" : "New Registration"}</h2>
-                                <p className="text-sm text-gray-500">Official church membership documentation</p>
+                                <h2 className="text-2xl font-bold text-gray-900">{editingMember ? t("members.editMember") : t("members.registerAMember2")}</h2>
+                                <p className="text-sm text-gray-500">{t("members.churchMembershipRecord")}</p>
                             </div>
                             <button onClick={() => setShowModal(false)} className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-all">
                                 <X className="h-6 w-6" />
@@ -563,76 +593,96 @@ export default function MembersPage() {
                                 <div className="md:col-span-3 space-y-4">
                                     <h3 className="text-xs font-bold text-epr-green-600 uppercase tracking-widest border-b border-epr-green-100 pb-2 flex items-center gap-2">
                                         <UserCheck className="h-4 w-4" />
-                                        Personal Information
+                                        {t("members.personalDetails")}
                                     </h3>
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                         <div className="space-y-1">
-                                            <label className="text-sm font-semibold text-gray-600">First Name *</label>
+                                            <label className="text-sm font-semibold text-gray-600">{t("common.firstName")}</label>
                                             <input type="text" required value={formData.firstName} onChange={(e) => setFormData({ ...formData, firstName: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50" />
                                         </div>
                                         <div className="space-y-1">
-                                            <label className="text-sm font-semibold text-gray-600">Last Name *</label>
+                                            <label className="text-sm font-semibold text-gray-600">{t("common.lastName")}</label>
                                             <input type="text" required value={formData.lastName} onChange={(e) => setFormData({ ...formData, lastName: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50" />
                                         </div>
                                         <div className="space-y-1">
-                                            <label className="text-sm font-semibold text-gray-600">Gender *</label>
+                                            <label className="text-sm font-semibold text-gray-600">{t("members.sex")}</label>
                                             <select required value={formData.gender} onChange={(e) => setFormData({ ...formData, gender: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50">
-                                                <option value="MALE">Male</option>
-                                                <option value="FEMALE">Female</option>
+                                                <option value="male">{t("members.male")}</option>
+                                                <option value="female">{t("members.female")}</option>
                                             </select>
                                         </div>
                                         <div className="space-y-1">
-                                            <label className="text-sm font-semibold text-gray-600">Birth Date *</label>
+                                            <label className="text-sm font-semibold text-gray-600">{t("common.dateOfBirth")}</label>
                                             <input type="date" required value={formData.dateOfBirth} onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50" />
                                         </div>
                                         <div className="space-y-1">
-                                            <label className="text-sm font-semibold text-gray-600">Occupation</label>
-                                            <input type="text" value={formData.occupations} onChange={(e) => setFormData({ ...formData, occupations: e.target.value })} placeholder="e.g. Teacher, Merchant" className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50" />
+                                            <label className="text-sm font-semibold text-gray-600">{t("members.occupation")}</label>
+                                            <input type="text" value={formData.occupation} onChange={(e) => setFormData({ ...formData, occupation: e.target.value })} placeholder={t("members.eGTeacherFarmerTrader")} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50" />
                                         </div>
                                         <div className="space-y-1">
-                                            <label className="text-sm font-semibold text-gray-600">Status *</label>
+                                            <label className="text-sm font-semibold text-gray-600">{t("members.status")}</label>
                                             <select required value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value as any })} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50">
-                                                <option value="ACTIVE">Active</option>
-                                                <option value="INACTIVE">Inactive</option>
-                                                <option value="DECEASED">Deceased</option>
-                                                <option value="TRANSFERRED">Transferred</option>
+                                                <option value="active">{t("common.active")}</option>
+                                                <option value="inactive">{t("common.inactive")}</option>
+                                                <option value="deceased">{t("members.deceased")}</option>
+                                                <option value="transferred">{t("members.movedToAnotherChurch")}</option>
                                             </select>
                                         </div>
+                                        <div className="space-y-1">
+                                            <label className="text-sm font-semibold text-gray-600">{t("members.dateJoinedTheChurch")}</label>
+                                            <input type="date" required value={formData.membershipDate} onChange={(e) => setFormData({ ...formData, membershipDate: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50" />
+                                        </div>
                                     </div>
+                                </div>
+
+                                {/* Personal data consent (Law 058/2021): religion is sensitive data */}
+                                <div className="md:col-span-3 space-y-3 pt-4">
+                                    <label className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-100 rounded-xl cursor-pointer">
+                                        <input type="checkbox" className="mt-1" checked={formData.consentGiven} onChange={(e) => setFormData({ ...formData, consentGiven: e.target.checked })} />
+                                        <span className="text-sm text-gray-700">
+                                            {t("members.thePersonOrTheirParentOr")}
+                                        </span>
+                                    </label>
+                                    {formData.dateOfBirth && ageOn(formData.dateOfBirth) < 16 && (
+                                        <div className="space-y-1">
+                                            <label className="text-sm font-semibold text-gray-600">{t("members.parentOrGuardianWhoGaveConsent")}</label>
+                                            <input type="text" required value={formData.guardianName} onChange={(e) => setFormData({ ...formData, guardianName: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50" />
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Contact & Location */}
                                 <div className="md:col-span-3 space-y-4 pt-4">
                                     <h3 className="text-xs font-bold text-epr-green-600 uppercase tracking-widest border-b border-epr-green-100 pb-2 flex items-center gap-2">
                                         <MapPin className="h-4 w-4" />
-                                        Contact & Affiliation
+                                        {t("members.contactAndChurch")}
                                     </h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                                         <div className="space-y-1">
-                                            <label className="text-sm font-semibold text-gray-600">Phone</label>
+                                            <label className="text-sm font-semibold text-gray-600">{t("members.phone")}</label>
                                             <input type="tel" value={formData.phone} onChange={(e) => setFormData({ ...formData, phone: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50" />
                                         </div>
                                         <div className="space-y-1">
-                                            <label className="text-sm font-semibold text-gray-600">Email</label>
+                                            <label className="text-sm font-semibold text-gray-600">{t("common.email")}</label>
                                             <input type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50" />
                                         </div>
                                         <div className="space-y-1">
-                                            <label className="text-sm font-semibold text-gray-600">Parish *</label>
+                                            <label className="text-sm font-semibold text-gray-600">{t("common.parish2")}</label>
                                             <select required value={formData.parishId} onChange={(e) => { setFormData({ ...formData, parishId: e.target.value, communityId: "" }); loadCommunities(e.target.value); }} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50">
-                                                <option value="">Select Parish</option>
+                                                <option value="">{t("common.chooseAParish")}</option>
                                                 {parishes.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                                             </select>
                                         </div>
                                         <div className="space-y-1">
-                                            <label className="text-sm font-semibold text-gray-600">Community</label>
+                                            <label className="text-sm font-semibold text-gray-600">{t("common.community")}</label>
                                             <select value={formData.communityId} onChange={(e) => setFormData({ ...formData, communityId: e.target.value })} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50" disabled={!formData.parishId}>
-                                                <option value="">Select Community</option>
+                                                <option value="">{t("members.chooseACommunity")}</option>
                                                 {communities.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                                             </select>
                                         </div>
                                         <div className="md:col-span-4 space-y-1">
-                                            <label className="text-sm font-semibold text-gray-600">Home Address</label>
-                                            <input type="text" value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} placeholder="District, Sector, Cell, Village" className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50" />
+                                            <label className="text-sm font-semibold text-gray-600">{t("members.homeAddress")}</label>
+                                            <input type="text" value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} placeholder={t("members.districtSectorCellVillage")} className="w-full px-4 py-2 border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-epr-green-500 transition-all bg-gray-50/50" />
                                         </div>
                                     </div>
                                 </div>
@@ -641,7 +691,7 @@ export default function MembersPage() {
                                 <div className="md:col-span-3 space-y-4 pt-4">
                                     <h3 className="text-xs font-bold text-epr-green-600 uppercase tracking-widest border-b border-epr-green-100 pb-2 flex items-center gap-2">
                                         <Award className="h-4 w-4" />
-                                        Sacramental Records
+                                        {t("common.sacramentRecords")}
                                     </h3>
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-8 p-6 bg-epr-green-50/30 rounded-xl border border-epr-green-100">
                                         <div className="space-y-4">
@@ -651,13 +701,13 @@ export default function MembersPage() {
                                                 </div>
                                                 <input type="checkbox" className="hidden" checked={formData.isBaptized} onChange={(e) => setFormData({ ...formData, isBaptized: e.target.checked })} />
                                                 <div>
-                                                    <p className="text-sm font-bold text-gray-900">Baptized</p>
-                                                    <p className="text-[10px] text-gray-500 tracking-wider uppercase">Holy Baptism</p>
+                                                    <p className="text-sm font-bold text-gray-900">{t("members.baptized")}</p>
+                                                    <p className="text-[10px] text-gray-500 tracking-wider uppercase">{t("members.baptism")}</p>
                                                 </div>
                                             </label>
                                             {formData.isBaptized && (
                                                 <div className="animate-in slide-in-from-top-2 duration-200">
-                                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Baptism Date</label>
+                                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">{t("members.dateOfBaptism")}</label>
                                                     <input type="date" value={formData.baptismDate} onChange={(e) => setFormData({ ...formData, baptismDate: e.target.value })} className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-epr-green-500 outline-none" />
                                                 </div>
                                             )}
@@ -670,13 +720,13 @@ export default function MembersPage() {
                                                 </div>
                                                 <input type="checkbox" className="hidden" checked={formData.isConfirmed} onChange={(e) => setFormData({ ...formData, isConfirmed: e.target.checked })} />
                                                 <div>
-                                                    <p className="text-sm font-bold text-gray-900">Confirmed</p>
-                                                    <p className="text-[10px] text-gray-500 tracking-wider uppercase">Holy Confirmation</p>
+                                                    <p className="text-sm font-bold text-gray-900">{t("members.confirmed")}</p>
+                                                    <p className="text-[10px] text-gray-500 tracking-wider uppercase">{t("members.confirmation")}</p>
                                                 </div>
                                             </label>
                                             {formData.isConfirmed && (
                                                 <div className="animate-in slide-in-from-top-2 duration-200">
-                                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Confirmation Date</label>
+                                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">{t("members.dateOfConfirmation")}</label>
                                                     <input type="date" value={formData.confirmationDate} onChange={(e) => setFormData({ ...formData, confirmationDate: e.target.value })} className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-epr-green-500 outline-none" />
                                                 </div>
                                             )}
@@ -689,13 +739,13 @@ export default function MembersPage() {
                                                 </div>
                                                 <input type="checkbox" className="hidden" checked={formData.isMarried} onChange={(e) => setFormData({ ...formData, isMarried: e.target.checked })} />
                                                 <div>
-                                                    <p className="text-sm font-bold text-gray-900">Married</p>
-                                                    <p className="text-[10px] text-gray-500 tracking-wider uppercase">Holy Matrimony</p>
+                                                    <p className="text-sm font-bold text-gray-900">{t("members.marriedInChurch")}</p>
+                                                    <p className="text-[10px] text-gray-500 tracking-wider uppercase">{t("members.churchMarriage")}</p>
                                                 </div>
                                             </label>
                                             {formData.isMarried && (
                                                 <div className="animate-in slide-in-from-top-2 duration-200">
-                                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">Marriage Date</label>
+                                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">{t("members.dateOfMarriage")}</label>
                                                     <input type="date" value={formData.marriageDate} onChange={(e) => setFormData({ ...formData, marriageDate: e.target.value })} className="w-full px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-epr-green-500 outline-none" />
                                                 </div>
                                             )}
@@ -711,13 +761,13 @@ export default function MembersPage() {
                                     onClick={() => setShowModal(false)}
                                     className="btn-outline flex-1 py-4 text-xs tracking-widest"
                                 >
-                                    DISCARD
+                                    {t("common.discard")}
                                 </button>
                                 <button
                                     type="submit"
                                     className="btn-epr flex-[2] py-4 text-xs tracking-widest"
                                 >
-                                    {editingMember ? "SAVE CHANGES" : "CONFIRM REGISTRATION"}
+                                    {editingMember ? t("common.saveChanges") : t("common.save")}
                                 </button>
                             </div>
                         </form>
@@ -727,12 +777,12 @@ export default function MembersPage() {
 
             <ConfirmationModal
                 isOpen={confirmDelete.isOpen}
-                title="Remove Member Record"
-                message="Are you sure you want to remove this member from the active registry? This action will archive their status but historical records will be preserved."
+                title={t("members.removeMember")}
+                message={t("members.removeThisMemberFromTheRegister")}
                 type="danger"
                 onConfirm={() => handleDelete(confirmDelete.id)}
                 onCancel={() => setConfirmDelete({ id: "", isOpen: false })}
-                confirmText="Remove Record"
+                confirmText={t("members.remove")}
                 isLoading={isActionLoading}
             />
         </AppShell>

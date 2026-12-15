@@ -3,6 +3,7 @@ import { IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/ToastProvider";
 import { NotificationsProvider } from "@/lib/notifications-context";
+import { I18nProvider } from "@/lib/i18n";
 
 const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
@@ -11,8 +12,9 @@ const plexSans = IBM_Plex_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "EPR Church Management System",
-  description: "Official Management System for Eglise Presbyterienne au Rwanda",
+  // Shown before the page picks the reader's language (which then sets document.title itself).
+  title: "EPR",
+  description: "Itorero Peresibiteriyeni mu Rwanda · Église Presbytérienne au Rwanda · Presbyterian Church in Rwanda",
   icons: {
     icon: '/img/logo.png',
     shortcut: '/img/logo.png',
@@ -32,11 +34,13 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={plexSans.className}>
-        <ToastProvider>
-          <NotificationsProvider>
-            {children}
-          </NotificationsProvider>
-        </ToastProvider>
+        <I18nProvider>
+          <ToastProvider>
+            <NotificationsProvider>
+              {children}
+            </NotificationsProvider>
+          </ToastProvider>
+        </I18nProvider>
       </body>
     </html>
   );

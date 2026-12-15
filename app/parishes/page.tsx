@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { authService, User } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import api from "@/lib/api";
+import { apiError, clean } from "@/lib/forms";
+import { downloadFile } from "@/lib/files";
+import { fmtNum, t } from "@/lib/i18n";
 import { useToast } from "@/components/ToastProvider";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { TableSkeleton } from "@/components/Skeleton";
@@ -155,71 +158,27 @@ export default function ParishesPage() {
         setIsSubmitting(true);
         try {
             // Clean up empty strings for optional email and date fields
-            const cleanedData = {
-                ...formData,
-                pastorEmail: formData.pastorEmail || undefined,
-                churchEmail: formData.churchEmail || undefined,
-                foundedDate: formData.foundedDate || undefined,
-            };
+            const cleanedData = clean(formData);
 
             if (editingParish) {
                 await api.patch(`/parishes/${editingParish.id}`, cleanedData);
-                addToast(`Parish "${formData.name}" updated successfully!`, "success");
+                addToast(t("parishes.parishUpdated", { 0: formData.name }), "success");
             } else {
                 await api.post("/parishes", cleanedData);
-                addToast(`Parish "${formData.name}" registered successfully!`, "success");
+                addToast(t("parishes.parishAdded", { 0: formData.name }), "success");
             }
             setShowModal(false);
             resetForm();
             loadData();
         } catch (error: any) {
-            const errorMessage = error.response?.data?.message;
-            if (Array.isArray(errorMessage)) {
-                addToast(errorMessage.join(", "), "error");
-            } else if (errorMessage) {
-                addToast(errorMessage, "error");
-            } else if (error.response?.status === 409) {
-                addToast("A parish with this code already exists", "error");
-            } else if (error.response?.status === 400) {
-                addToast("Please check all required fields and try again", "error");
-            } else {
-                addToast("Failed to save parish. Please try again.", "error");
-            }
+            addToast(apiError(error), "error");
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    const handleExport = async () => {
-        try {
-            const token = localStorage.getItem('token');
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/data/template/parishes`, {
-                method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                },
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to download template');
-            }
-
-            const blob = await response.blob();
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'parishes_template.xlsx';
-            document.body.appendChild(a);
-            a.click();
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
-
-            addToast("Template downloaded successfully", "success");
-        } catch (error) {
-            console.error('Download error:', error);
-            addToast("Failed to download template", "error");
-        }
-    };
+    const handleExport = () =>
+        downloadFile("/data/template/parishes", "parishes-template.xlsx").catch((err) => addToast(apiError(err), "error"));
 
     const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -233,18 +192,12 @@ export default function ParishesPage() {
             const res = await api.post('/data/import/parishes', formData, {
                 headers: { 'Content-Type': 'multipart/form-data' }
             });
-            addToast(`Import successful! ${res.data.success || res.data.imported || 0} parishes imported.`, "success");
+            addToast(t("common.recordsImportedRowsRejected", { 0: res.data.success, 1: res.data.failed }), res.data.failed ? "warning" : "success");
+            res.data.errors?.slice(0, 5).forEach((er: any) => addToast(t("common.row", { 0: er.row, 1: er.error }), "error"));
             loadData();
             e.target.value = '';
         } catch (error: any) {
-            const errorMessage = error.response?.data?.message;
-            if (Array.isArray(errorMessage)) {
-                addToast(`Import failed: ${errorMessage.join(", ")}`, "error");
-            } else if (errorMessage) {
-                addToast(`Import failed: ${errorMessage}`, "error");
-            } else {
-                addToast("Import failed. Please check your file format and try again.", "error");
-            }
+            addToast(apiError(error), "error");
             e.target.value = '';
         } finally {
             setLoading(false);
@@ -278,9 +231,9 @@ export default function ParishesPage() {
             await api.delete(`/parishes/${id}`);
             setConfirmDelete({ id: "", isOpen: false });
             loadData();
-            addToast("Parish records removed successfully", "success");
+            addToast(t("parishes.parishDeleted"), "success");
         } catch (error) {
-            addToast("Failed to delete parish", "error");
+            addToast(t("parishes.theParishCouldNotBeDeleted"), "error");
         } finally {
             setIsActionLoading(false);
         }
@@ -315,8 +268,8 @@ export default function ParishesPage() {
 
     return (
         <AppShell
-            title="Parishes Management"
-            subtitle={`Overseeing all ${parishes.length} EPR parishes across Rwanda`}
+            title={t("parishes.parishes")}
+            subtitle={t("parishes.parishesAcrossRwanda", { 0: parishes.length })}
             userName={`${user.firstName} ${user.lastName}`}
             userRole={user.role}
             onLogout={handleLogout}
@@ -329,7 +282,7 @@ export default function ParishesPage() {
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-5 w-5" />
                             <input
                                 type="text"
-                                placeholder="Search parishes by name or code..."
+                                placeholder={t("parishes.searchByParishNameOrCode")}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 onKeyPress={(e) => e.key === "Enter" && handleSearch()}
@@ -340,7 +293,7 @@ export default function ParishesPage() {
                             onClick={handleSearch}
                             className="px-6 py-2.5 bg-gray-900 text-white rounded-xl hover:bg-black transition-all active:scale-95 shadow-sm font-black text-[10px] uppercase tracking-widest"
                         >
-                            Search
+                            {t("common.search")}
                         </button>
                     </div>
 
@@ -362,11 +315,11 @@ export default function ParishesPage() {
                         <button
                             onClick={handleExport}
                             className="p-3 text-gray-400 hover:text-epr-green-600 hover:bg-epr-green-50 bg-white border border-gray-200 rounded-xl transition-all shadow-sm"
-                            title="Download Excel Template"
+                            title={t("common.downloadTheExcelTemplate")}
                         >
                             <Download className="h-5 w-5" />
                         </button>
-                        <label className="p-3 text-gray-400 hover:text-purple-600 hover:bg-purple-50 bg-white border border-gray-200 rounded-xl transition-all cursor-pointer shadow-sm" title="Bulk Import Parishes">
+                        <label className="p-3 text-gray-400 hover:text-purple-600 hover:bg-purple-50 bg-white border border-gray-200 rounded-xl transition-all cursor-pointer shadow-sm" title={t("parishes.importFromExcel")}>
                             <Upload className="h-5 w-5" />
                             <input type="file" className="hidden" accept=".xlsx,.xls" onChange={handleImport} />
                         </label>
@@ -377,7 +330,7 @@ export default function ParishesPage() {
                             }}
                             className="btn-epr">
                             <Plus className="h-5 w-5" />
-                            New Parish
+                            {t("parishes.addAParish")}
                         </button>
                     </div>
                 </div>
@@ -387,14 +340,14 @@ export default function ParishesPage() {
                     <div className="xl:col-span-3 bg-white border border-gray-200 rounded-xl p-4 flex flex-col md:flex-row items-center gap-4">
                         <div className="flex items-center gap-2 text-gray-600 font-medium whitespace-nowrap">
                             <Filter className="h-5 w-5" />
-                            Filter by Presbytery:
+                            {t("parishes.presbytery")}
                         </div>
                         <select
                             value={selectedPresbytery}
                             onChange={(e) => setSelectedPresbytery(e.target.value)}
                             className="w-full md:w-64 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-epr-green-500"
                         >
-                            <option value="">All Presbyteries</option>
+                            <option value="">{t("common.allPresbyteries")}</option>
                             {presbyteries.map((p) => (
                                 <option key={p.id} value={p.id}>{p.name}</option>
                             ))}
@@ -404,7 +357,7 @@ export default function ParishesPage() {
                                 onClick={handleFilter}
                                 className="flex-1 md:flex-none px-6 py-2 bg-gray-900 text-white font-black text-[10px] uppercase tracking-widest rounded-xl hover:bg-black transition-all active:scale-95"
                             >
-                                Apply
+                                {t("common.apply")}
                             </button>
                             <button
                                 onClick={() => {
@@ -413,15 +366,15 @@ export default function ParishesPage() {
                                 }}
                                 className="flex-1 md:flex-none px-6 py-2 bg-gray-100 text-gray-500 font-black text-[10px] uppercase tracking-widest rounded-xl hover:bg-gray-200 transition-all active:scale-95"
                             >
-                                Reset
+                                {t("common.reset")}
                             </button>
                         </div>
                     </div>
 
                     <div className="bg-epr-green-600 rounded-xl p-4 text-white flex items-center justify-between">
                         <div>
-                            <p className="text-epr-green-100 text-sm font-medium">Total Members</p>
-                            <p className="text-2xl font-bold">{parishes.reduce((acc, p) => acc + p.totalMembers, 0).toLocaleString()}</p>
+                            <p className="text-epr-green-100 text-sm font-medium">{t("common.members2")}</p>
+                            <p className="text-2xl font-bold">{fmtNum(parishes.reduce((acc, p) => acc + p.totalMembers, 0))}</p>
                         </div>
                         <Users className="h-10 w-10 text-epr-green-400" />
                     </div>
@@ -432,7 +385,7 @@ export default function ParishesPage() {
                     loading ? (
                         <div className="flex flex-col items-center justify-center py-20">
                             <div className="animate-spin rounded-full h-12 w-12 border-4 border-epr-green-100 border-t-epr-green-600 mb-4"></div>
-                            <p className="text-gray-500 font-medium">Fetching parishes records...</p>
+                            <p className="text-gray-500 font-medium">{t("parishes.loadingParishes")}</p>
                         </div>
                     ) : viewMode === "grid" ? (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -457,21 +410,21 @@ export default function ParishesPage() {
                                             <button
                                                 onClick={() => router.push(`/parishes/${parish.id}`)}
                                                 className="p-1.5 text-epr-green-600 hover:bg-epr-green-100 rounded-md transition-colors"
-                                                title="View Details"
+                                                title={t("common.viewDetails")}
                                             >
                                                 <Eye className="h-4 w-4" />
                                             </button>
                                             <button
                                                 onClick={() => handleEdit(parish)}
                                                 className="p-1.5 text-blue-600 hover:bg-blue-100 rounded-md transition-colors"
-                                                title="Edit Parish"
+                                                title={t("parishes.editParish")}
                                             >
                                                 <Edit className="h-4 w-4" />
                                             </button>
                                             <button
                                                 onClick={() => setConfirmDelete({ id: parish.id, isOpen: true })}
                                                 className="p-1.5 text-red-600 hover:bg-red-100 rounded-md transition-colors"
-                                                title="Delete Parish"
+                                                title={t("parishes.deleteParish")}
                                             >
                                                 <Trash2 className="h-4 w-4" />
                                             </button>
@@ -481,12 +434,12 @@ export default function ParishesPage() {
                                     <div className="p-6 space-y-4">
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-1">
-                                                <p className="text-xs text-gray-500 font-medium uppercase tracking-wider">Presbytery</p>
+                                                <p className="text-xs text-gray-500 font-medium uppercase tracking-wider">{t("common.presbytery")}</p>
                                                 <p className="text-sm font-semibold text-gray-900">{parish.presbytery?.name || "N/A"}</p>
                                             </div>
                                             <div className="space-y-1">
-                                                <p className="text-xs text-gray-500 font-medium uppercase tracking-wider">Pastor In Charge</p>
-                                                <p className="text-sm font-semibold text-gray-900 truncate">{parish.pastorName || "Unassigned"}</p>
+                                                <p className="text-xs text-gray-500 font-medium uppercase tracking-wider">{t("parishes.parishPastor")}</p>
+                                                <p className="text-sm font-semibold text-gray-900 truncate">{parish.pastorName || t("parishes.notAssigned")}</p>
                                             </div>
                                         </div>
 
@@ -508,12 +461,12 @@ export default function ParishesPage() {
                                         <div className="pt-4 flex items-center justify-around border-t border-gray-100">
                                             <div className="text-center">
                                                 <p className="text-xl font-bold text-gray-900">{parish.totalCommunities}</p>
-                                                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mt-1">Communities</p>
+                                                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mt-1">{t("common.communities")}</p>
                                             </div>
                                             <div className="h-8 w-[1px] bg-gray-100"></div>
                                             <div className="text-center">
                                                 <p className="text-xl font-bold text-epr-green-600">{parish.totalMembers}</p>
-                                                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mt-1">Members</p>
+                                                <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mt-1">{t("common.members")}</p>
                                             </div>
                                         </div>
                                     </div>
@@ -525,12 +478,12 @@ export default function ParishesPage() {
                             <table className="w-full text-left">
                                 <thead>
                                     <tr className="bg-gray-50 border-b border-gray-200">
-                                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Parish Name</th>
-                                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Presbytery</th>
-                                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Pastor</th>
-                                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">Communities</th>
-                                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">Members</th>
-                                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right">Actions</th>
+                                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.parishName")}</th>
+                                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.presbytery")}</th>
+                                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">{t("parishes.pastor")}</th>
+                                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">{t("common.communities")}</th>
+                                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">{t("common.members")}</th>
+                                        <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right">{t("common.actions")}</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-200">
@@ -545,9 +498,9 @@ export default function ParishesPage() {
                                             <td className="px-6 py-4 text-sm text-gray-900 font-bold text-center">{p.totalCommunities}</td>
                                             <td className="px-6 py-4 text-sm text-epr-green-600 font-bold text-center">{p.totalMembers}</td>
                                             <td className="px-6 py-4 text-right flex justify-end gap-1">
-                                                <button onClick={() => router.push(`/parishes/${p.id}`)} className="p-2 text-epr-green-600 hover:bg-epr-green-50 rounded-lg" title="View Details"><Eye className="h-4 w-4" /></button>
-                                                <button onClick={() => handleEdit(p)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg" title="Edit Parish"><Edit className="h-4 w-4" /></button>
-                                                <button onClick={() => setConfirmDelete({ id: p.id, isOpen: true })} className="p-2 text-red-600 hover:bg-red-50 rounded-lg" title="Delete Parish"><Trash2 className="h-4 w-4" /></button>
+                                                <button onClick={() => router.push(`/parishes/${p.id}`)} className="p-2 text-epr-green-600 hover:bg-epr-green-50 rounded-lg" title={t("common.viewDetails")}><Eye className="h-4 w-4" /></button>
+                                                <button onClick={() => handleEdit(p)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg" title={t("parishes.editParish")}><Edit className="h-4 w-4" /></button>
+                                                <button onClick={() => setConfirmDelete({ id: p.id, isOpen: true })} className="p-2 text-red-600 hover:bg-red-50 rounded-lg" title={t("parishes.deleteParish")}><Trash2 className="h-4 w-4" /></button>
                                             </td>
                                         </tr>
                                     ))}
@@ -561,8 +514,8 @@ export default function ParishesPage() {
                     !loading && parishes.length === 0 && (
                         <div className="text-center py-20 bg-white border border-dashed border-gray-300 rounded-xl">
                             <Church className="h-16 w-16 text-gray-300 mx-auto mb-4" />
-                            <h3 className="text-lg font-bold text-gray-900">No parishes found</h3>
-                            <p className="text-gray-500">Try adjusting your filters or search query</p>
+                            <h3 className="text-lg font-bold text-gray-900">{t("parishes.noParishesFound")}</h3>
+                            <p className="text-gray-500">{t("parishes.tryOtherSearchWordsOrFilters")}</p>
                         </div>
                     )
                 }
@@ -576,9 +529,9 @@ export default function ParishesPage() {
                             <div className="sticky top-0 bg-white/80 backdrop-blur-md border-b border-gray-100 px-8 py-6 flex justify-between items-center z-10">
                                 <div>
                                     <h2 className="text-2xl font-bold text-gray-900">
-                                        {editingParish ? "Modify Parish" : "Register Parish"}
+                                        {editingParish ? t("parishes.editParish2") : t("parishes.newParish")}
                                     </h2>
-                                    <p className="text-sm text-gray-500">Enter ecclesiastical details for the parish</p>
+                                    <p className="text-sm text-gray-500">{t("parishes.parishDetails")}</p>
                                 </div>
                                 <button
                                     onClick={() => { setShowModal(false); resetForm(); }}
@@ -591,31 +544,31 @@ export default function ParishesPage() {
                             <form onSubmit={handleSubmit} className="p-8 space-y-6">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     <div className="md:col-span-2 space-y-4 p-4 bg-gray-50 rounded-xl border border-gray-100">
-                                        <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">Base Identity</h3>
+                                        <h3 className="text-xs font-bold text-gray-400 uppercase tracking-widest">{t("parishes.identity")}</h3>
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                             <div className="space-y-1.5">
-                                                <label className="text-sm font-semibold text-gray-700">Parish Name *</label>
+                                                <label className="text-sm font-semibold text-gray-700">{t("parishes.parishName")}</label>
                                                 <input
                                                     type="text" required
-                                                    placeholder="e.g. Kigali Central"
+                                                    placeholder={t("parishes.eGKiyovu")}
                                                     value={formData.name}
                                                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                                                     className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:border-epr-green-500 outline-none transition-all"
                                                 />
-                                                <p className="text-xs text-gray-500">Parish code will be auto-generated</p>
+                                                <p className="text-xs text-gray-500">{t("parishes.theParishCodeIsCreatedAutomatically")}</p>
                                             </div>
                                         </div>
                                     </div>
 
                                     <div className="md:col-span-2 space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Affiliated Presbytery *</label>
+                                        <label className="text-sm font-semibold text-gray-700">{t("parishes.presbytery2")}</label>
                                         <select
                                             required
                                             value={formData.presbyteryId}
                                             onChange={(e) => setFormData({ ...formData, presbyteryId: e.target.value })}
                                             className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:border-epr-green-500 outline-none transition-all"
                                         >
-                                            <option value="">Select Parent Presbytery</option>
+                                            <option value="">{t("parishes.chooseThePresbytery")}</option>
                                             {presbyteries.map((p) => (
                                                 <option key={p.id} value={p.id}>{p.name}</option>
                                             ))}
@@ -623,10 +576,10 @@ export default function ParishesPage() {
                                     </div>
 
                                     <div className="md:col-span-2 space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Pastor in Charge</label>
+                                        <label className="text-sm font-semibold text-gray-700">{t("parishes.parishPastor2")}</label>
                                         <input
                                             type="text"
-                                            placeholder="Full name of the managing pastor"
+                                            placeholder={t("parishes.fullNameOfThePastor")}
                                             value={formData.pastorName}
                                             onChange={(e) => setFormData({ ...formData, pastorName: e.target.value })}
                                             className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:border-epr-green-500 outline-none transition-all"
@@ -634,9 +587,9 @@ export default function ParishesPage() {
                                     </div>
 
                                     <div className="md:col-span-2 space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Brief History/Description</label>
+                                        <label className="text-sm font-semibold text-gray-700">{t("parishes.shortHistory")}</label>
                                         <textarea
-                                            placeholder="Optional details about the parish mission or background"
+                                            placeholder={t("parishes.optionalTheParishSStoryAnd")}
                                             value={formData.description}
                                             onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                             rows={2}
@@ -645,10 +598,10 @@ export default function ParishesPage() {
                                     </div>
 
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">General Location</label>
+                                        <label className="text-sm font-semibold text-gray-700">{t("parishes.location")}</label>
                                         <input
                                             type="text"
-                                            placeholder="Sector / District"
+                                            placeholder={t("parishes.sectorDistrict")}
                                             value={formData.location}
                                             onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                                             className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:border-epr-green-500 outline-none transition-all"
@@ -656,10 +609,10 @@ export default function ParishesPage() {
                                     </div>
 
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Detailed Address</label>
+                                        <label className="text-sm font-semibold text-gray-700">{t("parishes.address")}</label>
                                         <input
                                             type="text"
-                                            placeholder="Cell / Village / St."
+                                            placeholder={t("parishes.cellVillageOrStreet")}
                                             value={formData.churchAddress}
                                             onChange={(e) => setFormData({ ...formData, churchAddress: e.target.value })}
                                             className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:border-epr-green-500 outline-none transition-all"
@@ -667,7 +620,7 @@ export default function ParishesPage() {
                                     </div>
 
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Official Phone</label>
+                                        <label className="text-sm font-semibold text-gray-700">{t("parishes.parishPhone")}</label>
                                         <input
                                             type="tel"
                                             placeholder="+250..."
@@ -678,10 +631,10 @@ export default function ParishesPage() {
                                     </div>
 
                                     <div className="space-y-1.5">
-                                        <label className="text-sm font-semibold text-gray-700">Official Email</label>
+                                        <label className="text-sm font-semibold text-gray-700">{t("parishes.parishEmail")}</label>
                                         <input
                                             type="email"
-                                            placeholder="parish@epr.rw"
+                                            placeholder={t("parishes.parishEprRw")}
                                             value={formData.churchEmail}
                                             onChange={(e) => setFormData({ ...formData, churchEmail: e.target.value })}
                                             className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:border-epr-green-500 outline-all transition-all"
@@ -695,14 +648,14 @@ export default function ParishesPage() {
                                         onClick={() => { setShowModal(false); resetForm(); }}
                                         className="btn-outline flex-1 py-4 text-xs tracking-widest"
                                     >
-                                        DISCARD
+                                        {t("common.discard")}
                                     </button>
                                     <button
                                         type="submit"
                                         disabled={isSubmitting}
                                         className="btn-epr flex-[2] py-4 text-xs tracking-widest disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
-                                        {isSubmitting ? "SAVING..." : (editingParish ? "APPLY UPDATES" : "COMPLETE REGISTRATION")}
+                                        {isSubmitting ? t("common.saving") : (editingParish ? t("parishes.save") : t("parishes.addParish"))}
                                     </button>
                                 </div>
                             </form>
@@ -713,12 +666,12 @@ export default function ParishesPage() {
 
             <ConfirmationModal
                 isOpen={confirmDelete.isOpen}
-                title="Delete Parish"
-                message="Are you sure you want to delete this parish? This action will permanently remove all associated communities and member records from this parish. This action is irreversible."
+                title={t("parishes.deleteParish")}
+                message={t("parishes.deleteThisParishItsCommunitiesAnd")}
                 type="danger"
                 onConfirm={() => handleDelete(confirmDelete.id)}
                 onCancel={() => setConfirmDelete({ id: "", isOpen: false })}
-                confirmText="Delete Permanently"
+                confirmText={t("parishes.deleteForGood")}
                 isLoading={isActionLoading}
             />
         </AppShell >

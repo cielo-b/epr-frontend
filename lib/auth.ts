@@ -6,6 +6,7 @@ export interface User {
   firstName: string;
   lastName: string;
   role: string;
+  preferredLanguage?: "en" | "fr" | "rw" | null;
   permissions?: {
     resource: string;
     action: string;
@@ -13,7 +14,13 @@ export interface User {
     constraints?: Record<string, any> | null;
   }[];
   avatarUrl?: string;
+  presbyteryId?: string | null;
+  parishId?: string | null;
+  communityId?: string | null;
 }
+
+/** Resource -> allowed actions, as returned by GET /permissions/me. */
+export type PermissionMap = Record<string, string[]>;
 
 export interface LoginResponse {
   access_token: string;
@@ -30,13 +37,38 @@ export const authService = {
       localStorage.setItem("token", response.data.access_token);
       localStorage.setItem("user", JSON.stringify(response.data.user));
     }
+    await authService.loadPermissions();
     return response.data;
+  },
+
+  /** Fetches what the user may do; the API enforces it, the UI only hides what would be refused. */
+  async loadPermissions(): Promise<PermissionMap> {
+    try {
+      const { data } = await api.get<PermissionMap>("/permissions/me");
+      if (typeof window !== "undefined") localStorage.setItem("permissions", JSON.stringify(data));
+      return data;
+    } catch {
+      return {};
+    }
+  },
+
+  getPermissions(): PermissionMap | null {
+    if (typeof window === "undefined") return null;
+    const raw = localStorage.getItem("permissions");
+    return raw ? JSON.parse(raw) : null;
+  },
+
+  can(resource: string, action = "VIEW"): boolean {
+    const user = authService.getUser();
+    if (user?.role === "SUPERADMIN") return true;
+    return !!authService.getPermissions()?.[resource]?.includes(action);
   },
 
   logout() {
     if (typeof window !== "undefined") {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
+      localStorage.removeItem("permissions");
     }
   },
 

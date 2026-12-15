@@ -1,9 +1,12 @@
 "use client";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { t } from "@/lib/i18n";
 
 import { useState, Suspense, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import api from "@/lib/api";
+import { apiError } from "@/lib/forms";
 import { useToast } from "@/components/ToastProvider";
 import { Skeleton } from "@/components/Skeleton";
 
@@ -20,24 +23,24 @@ function SetPasswordContent() {
     const [error, setError] = useState<string | null>(null);
 
     const isValid = useMemo(() => {
-        return password.length >= 6 && password === confirmPassword;
+        return password.length >= 8 && password === confirmPassword;
     }, [password, confirmPassword]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!token) {
-            setError("Invalid or missing token.");
+            setError(t("setPassword.thisLinkIsIncompleteOpenThe"));
             return;
         }
 
         if (password !== confirmPassword) {
-            setError("Passwords do not match.");
+            setError(t("setPassword.theTwoPasswordsAreDifferent"));
             return;
         }
 
-        if (password.length < 6) {
-            setError("Password must be at least 6 characters.");
+        if (password.length < 8) {
+            setError(t("setPassword.thePasswordMustHaveAtLeast"));
             return;
         }
 
@@ -45,11 +48,11 @@ function SetPasswordContent() {
         setError(null);
         try {
             await api.post("/auth/set-password", { token, newPassword: password });
-            addToast("Password set successfully. You can now login.", "success");
+            addToast(t("setPassword.passwordSavedYouCanNowSign"), "success");
             router.push("/login");
         } catch (error: any) {
-            const message = error?.response?.data?.message || "Failed to set password.";
-            setError(Array.isArray(message) ? message.join(", ") : message);
+            const message = apiError(error, t("setPassword.thePasswordCouldNotBeSaved"));
+            setError(message);
             addToast(message, "error");
         } finally {
             setLoading(false);
@@ -65,10 +68,10 @@ function SetPasswordContent() {
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                     </div>
-                    <h2 className="text-2xl font-bold text-gray-900 mb-2 font-outfit">Invalid Link</h2>
-                    <p className="text-gray-500 mb-8">The link you followed is invalid or has expired. Please contact your administrator.</p>
+                    <h2 className="text-2xl font-bold text-gray-900 mb-2 font-outfit">{t("setPassword.thisLinkDoesNotWork")}</h2>
+                    <p className="text-gray-500 mb-8">{t("setPassword.theLinkIsWrongOrHas")}</p>
                     <button onClick={() => router.push("/login")} className="btn-epr w-full h-12">
-                        Return to Login
+                        {t("common.backToSignIn")}
                     </button>
                 </div>
             </div>
@@ -77,11 +80,14 @@ function SetPasswordContent() {
 
     return (
         <div className="min-h-screen flex w-full">
+          <div className="fixed top-4 right-4 z-50 bg-white/90 backdrop-blur rounded-xl px-3 py-2 shadow-sm border border-gray-100">
+            <LanguageSwitcher />
+          </div>
             {/* Visual Side - Image Background */}
             <div className="hidden lg:flex w-1/2 relative bg-brand-green-900">
                 <Image
                     src="/img/auth-bg.png"
-                    alt="EPR Main Church in Rwanda"
+                    alt={t("common.presbyterianChurchInRwanda")}
                     fill
                     className="object-cover"
                     priority
@@ -92,24 +98,24 @@ function SetPasswordContent() {
                     <div className="h-20 w-20 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/20 mb-4 shadow-2xl">
                         <Image
                             src="/img/logo.png"
-                            alt="EPR Logo"
+                            alt={t("common.eprLogo")}
                             width={56}
                             height={56}
                             className="object-contain drop-shadow-md"
                         />
                     </div>
                     <h1 className="text-5xl font-extrabold font-outfit leading-tight drop-shadow-lg">
-                        Secure Your Account
+                        {t("setPassword.protectYourAccount")}
                     </h1>
                     <p className="text-lg text-brand-green-50 max-w-xl font-light leading-relaxed drop-shadow-md">
-                        Set a strong password to protect your access to the EPR Church Management System.
+                        {t("setPassword.chooseAStrongPasswordThatOnly")}
                     </p>
                     <div className="pt-8 flex gap-3 text-xs font-bold tracking-widest uppercase opacity-60">
-                        <span>Security</span>
+                        <span>{t("common.security")}</span>
                         <span>•</span>
-                        <span>Privacy</span>
+                        <span>{t("setPassword.privacy")}</span>
                         <span>•</span>
-                        <span>Trust</span>
+                        <span>{t("setPassword.trust")}</span>
                     </div>
                 </div>
             </div>
@@ -121,20 +127,20 @@ function SetPasswordContent() {
                     {/* Mobile Logo Only */}
                     <div className="lg:hidden text-center mb-10">
                         <div className="inline-block h-20 w-20 bg-brand-green-50 rounded-2xl p-4 mb-4">
-                            <Image src="/img/logo.png" alt="EPR Logo" width={60} height={60} className="w-full h-full object-contain" />
+                            <Image src="/img/logo.png" alt={t("common.eprLogo")} width={60} height={60} className="w-full h-full object-contain" />
                         </div>
                     </div>
 
                     <div className="space-y-3">
-                        <h2 className="text-4xl font-extrabold text-gray-900 font-outfit">Set New Password</h2>
-                        <p className="text-gray-500">Create a secure password for your account.</p>
+                        <h2 className="text-4xl font-extrabold text-gray-900 font-outfit">{t("setPassword.chooseYourPassword")}</h2>
+                        <p className="text-gray-500">{t("setPassword.youWillUseItToSign")}</p>
                     </div>
 
                     <form className="space-y-6" onSubmit={handleSubmit}>
                         <div className="space-y-5">
                             <div className="space-y-2">
                                 <label htmlFor="password" className="text-sm font-semibold text-gray-700">
-                                    New Password
+                                    {t("common.newPassword")}
                                 </label>
                                 <div className="relative">
                                     <input
@@ -153,17 +159,17 @@ function SetPasswordContent() {
                                         onClick={() => setShowPassword((p) => !p)}
                                         className="absolute inset-y-0 right-2 px-4 text-xs font-bold tracking-wider text-gray-400 hover:text-brand-green-700 transition-colors uppercase"
                                     >
-                                        {showPassword ? "Hide" : "Show"}
+                                        {showPassword ? t("common.hide") : t("common.show")}
                                     </button>
                                 </div>
                                 {password && password.length < 6 && (
-                                    <p className="text-xs text-red-500 font-medium mt-1">Must be at least 6 characters.</p>
+                                    <p className="text-xs text-red-500 font-medium mt-1">{t("setPassword.atLeast8Characters")}</p>
                                 )}
                             </div>
 
                             <div className="space-y-2">
                                 <label htmlFor="confirmPassword" className="text-sm font-semibold text-gray-700">
-                                    Confirm Password
+                                    {t("common.typeTheNewPasswordAgain")}
                                 </label>
                                 <input
                                     id="confirmPassword"
@@ -177,7 +183,7 @@ function SetPasswordContent() {
                                     onChange={(e) => setConfirmPassword(e.target.value)}
                                 />
                                 {confirmPassword && password !== confirmPassword && (
-                                    <p className="text-xs text-red-500 font-medium mt-1">Passwords do not match.</p>
+                                    <p className="text-xs text-red-500 font-medium mt-1">{t("setPassword.theTwoPasswordsAreDifferent")}</p>
                                 )}
                             </div>
                         </div>
@@ -202,9 +208,9 @@ function SetPasswordContent() {
                                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle>
                                         <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                                     </svg>
-                                    SETTING PASSWORD...
+                                    {t("setPassword.saving")}
                                 </span>
-                            ) : "CONFIRM NEW PASSWORD"}
+                            ) : t("setPassword.savePassword")}
                         </button>
                     </form>
                 </div>

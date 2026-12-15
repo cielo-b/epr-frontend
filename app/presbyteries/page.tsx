@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { authService, User } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import api from "@/lib/api";
+import { apiError, clean } from "@/lib/forms";
+import { downloadFile } from "@/lib/files";
+import { fmtNum, t } from "@/lib/i18n";
 import { useToast } from "@/components/ToastProvider";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { TableSkeleton } from "@/components/Skeleton";
@@ -95,11 +98,11 @@ export default function PresbyteriesPage() {
         setIsSubmitting(true);
         try {
             if (editingId) {
-                await api.patch(`/presbyteries/${editingId}`, formData);
-                addToast(`Presbytery "${formData.name}" updated successfully!`, "success");
+                await api.patch(`/presbyteries/${editingId}`, clean(formData));
+                addToast(t("presbyteries.presbyteryUpdated", { 0: formData.name }), "success");
             } else {
-                await api.post("/presbyteries", formData);
-                addToast(`Presbytery "${formData.name}" created successfully!`, "success");
+                await api.post("/presbyteries", clean(formData));
+                addToast(t("presbyteries.presbyteryAdded", { 0: formData.name }), "success");
             }
             setShowModal(false);
             setEditingId(null);
@@ -117,58 +120,14 @@ export default function PresbyteriesPage() {
             });
             loadPresbyteries();
         } catch (error: any) {
-            const errorMessage = error.response?.data?.message;
-            if (Array.isArray(errorMessage)) {
-                addToast(errorMessage.join(", "), "error");
-            } else if (errorMessage) {
-                addToast(errorMessage, "error");
-            } else if (error.response?.status === 409) {
-                addToast("A presbytery with this name already exists", "error");
-            } else if (error.response?.status === 400) {
-                addToast("Please check all required fields and try again", "error");
-            } else {
-                addToast("Failed to save presbytery. Please try again.", "error");
-            }
+            addToast(apiError(error), "error");
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    const handleExport = async () => {
-        try {
-            const token = localStorage.getItem('token');
-            const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/data/template/presbyteries`, {
-                method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                },
-            });
-
-            if (!response.ok) {
-                throw new Error('Failed to download template');
-            }
-
-            // Get the blob from the response
-            const blob = await response.blob();
-
-            // Create a download link
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'presbyteries_template.xlsx';
-            document.body.appendChild(a);
-            a.click();
-
-            // Cleanup
-            window.URL.revokeObjectURL(url);
-            document.body.removeChild(a);
-
-            addToast("Template downloaded successfully", "success");
-        } catch (error) {
-            console.error('Download error:', error);
-            addToast("Failed to download template", "error");
-        }
-    };
+    const handleExport = () =>
+        downloadFile("/data/template/presbyteries", "presbyteries-template.xlsx").catch((err) => addToast(apiError(err), "error"));
 
     const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -182,18 +141,12 @@ export default function PresbyteriesPage() {
             const res = await api.post('/data/import/presbyteries', formData, {
                 headers: { 'Content-Type': 'multipart/form-data' }
             });
-            addToast(`Import successful! ${res.data.success || res.data.imported || 0} presbyteries imported.`, "success");
+            addToast(t("common.recordsImportedRowsRejected", { 0: res.data.success, 1: res.data.failed }), res.data.failed ? "warning" : "success");
+            res.data.errors?.slice(0, 5).forEach((er: any) => addToast(t("common.row", { 0: er.row, 1: er.error }), "error"));
             loadPresbyteries();
             e.target.value = '';
         } catch (error: any) {
-            const errorMessage = error.response?.data?.message;
-            if (Array.isArray(errorMessage)) {
-                addToast(`Import failed: ${errorMessage.join(", ")}`, "error");
-            } else if (errorMessage) {
-                addToast(`Import failed: ${errorMessage}`, "error");
-            } else {
-                addToast("Import failed. Please check your file format and try again.", "error");
-            }
+            addToast(apiError(error), "error");
             e.target.value = '';
         } finally {
             setLoading(false);
@@ -223,9 +176,9 @@ export default function PresbyteriesPage() {
             await api.delete(`/presbyteries/${id}`);
             setConfirmDelete({ id: "", isOpen: false });
             loadPresbyteries();
-            addToast("Presbytery removed from system", "success");
+            addToast(t("presbyteries.presbyteryDeleted"), "success");
         } catch (error) {
-            addToast("Failed to delete presbytery", "error");
+            addToast(t("presbyteries.thePresbyteryCouldNotBeDeleted"), "error");
         } finally {
             setIsActionLoading(false);
         }
@@ -240,8 +193,8 @@ export default function PresbyteriesPage() {
 
     return (
         <AppShell
-            title="Presbyteries Management"
-            subtitle="Manage the 7 Presbyteries of EPR"
+            title={t("presbyteries.presbyteries")}
+            subtitle={t("presbyteries.theRegionalBodiesOfTheChurch")}
             userName={`${user.firstName} ${user.lastName}`}
             userRole={user.role}
             onLogout={handleLogout}
@@ -250,9 +203,9 @@ export default function PresbyteriesPage() {
                 {/* Header Actions */}
                 <div className="flex items-center justify-between">
                     <div>
-                        <h2 className="text-2xl font-bold text-gray-900">All Presbyteries</h2>
+                        <h2 className="text-2xl font-bold text-gray-900">{t("common.allPresbyteries")}</h2>
                         <p className="text-sm text-gray-600 mt-1">
-                            {presbyteries.length} presbyteries registered
+                            {t("presbyteries.presbyteriesRegistered", { 0: presbyteries.length })}
                         </p>
                     </div>
                     <div className="flex items-center gap-3">
@@ -273,11 +226,11 @@ export default function PresbyteriesPage() {
                         <button
                             onClick={handleExport}
                             className="p-3 text-gray-400 hover:text-epr-green-600 hover:bg-epr-green-50 bg-white border border-gray-200 rounded-xl transition-all shadow-sm"
-                            title="Download Excel Template"
+                            title={t("common.downloadTheExcelTemplate")}
                         >
                             <Download className="h-5 w-5" />
                         </button>
-                        <label className="p-3 text-gray-400 hover:text-purple-600 hover:bg-purple-50 bg-white border border-gray-200 rounded-xl transition-all cursor-pointer shadow-sm" title="Bulk Import Presbyteries">
+                        <label className="p-3 text-gray-400 hover:text-purple-600 hover:bg-purple-50 bg-white border border-gray-200 rounded-xl transition-all cursor-pointer shadow-sm" title={t("presbyteries.importFromExcel")}>
                             <Upload className="h-5 w-5" />
                             <input type="file" className="hidden" accept=".xlsx,.xls" onChange={handleImport} />
                         </label>
@@ -301,7 +254,7 @@ export default function PresbyteriesPage() {
                             className="btn-epr"
                         >
                             <Plus className="h-5 w-5 mr-2" />
-                            Add Presbytery
+                            {t("presbyteries.addAPresbytery")}
                         </button>
                     </div>
                 </div>
@@ -310,7 +263,7 @@ export default function PresbyteriesPage() {
                 {loading ? (
                     <div className="text-center py-12">
                         <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-epr-green-600 border-r-transparent"></div>
-                        <p className="mt-4 text-gray-600">Loading presbyteries...</p>
+                        <p className="mt-4 text-gray-600">{t("presbyteries.loadingPresbyteries")}</p>
                     </div>
                 ) : viewMode === "grid" ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -344,26 +297,26 @@ export default function PresbyteriesPage() {
                                         <p className="text-2xl font-bold text-epr-green-600">
                                             {presbytery.totalParishes}
                                         </p>
-                                        <p className="text-xs text-gray-600">Parishes</p>
+                                        <p className="text-xs text-gray-600">{t("common.parishes")}</p>
                                     </div>
                                     <div className="text-center">
                                         <p className="text-2xl font-bold text-epr-gold-600">
                                             {presbytery.totalCommunities}
                                         </p>
-                                        <p className="text-xs text-gray-600">Communities</p>
+                                        <p className="text-xs text-gray-600">{t("common.communities")}</p>
                                     </div>
                                     <div className="text-center">
                                         <p className="text-2xl font-bold text-blue-600">
-                                            {presbytery.totalMembers.toLocaleString()}
+                                            {fmtNum(presbytery.totalMembers)}
                                         </p>
-                                        <p className="text-xs text-gray-600">Members</p>
+                                        <p className="text-xs text-gray-600">{t("common.members")}</p>
                                     </div>
                                 </div>
 
                                 {/* Leader Info */}
                                 {presbytery.leaderName && (
                                     <div className="mb-4 p-3 bg-gray-50 rounded-lg">
-                                        <p className="text-xs text-gray-600 mb-1">Leader</p>
+                                        <p className="text-xs text-gray-600 mb-1">{t("common.leader")}</p>
                                         <p className="text-sm font-semibold text-gray-900">
                                             {presbytery.leaderName}
                                         </p>
@@ -382,7 +335,7 @@ export default function PresbyteriesPage() {
                                         className="flex-1 flex items-center justify-center gap-2 px-3 py-2 bg-epr-green-50 text-epr-green-700 rounded-lg text-sm font-semibold hover:bg-epr-green-100 transition-colors"
                                     >
                                         <BarChart3 className="h-4 w-4" />
-                                        View Details
+                                        {t("common.viewDetails")}
                                     </button>
                                     <button
                                         onClick={() => handleEdit(presbytery)}
@@ -405,13 +358,13 @@ export default function PresbyteriesPage() {
                         <table className="w-full text-left">
                             <thead>
                                 <tr className="bg-gray-50 border-b border-gray-200">
-                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Presbytery Name</th>
-                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Location</th>
-                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">Leader</th>
-                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">Parishes</th>
-                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">Communities</th>
-                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">Members</th>
-                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right">Actions</th>
+                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">{t("presbyteries.presbyteryName")}</th>
+                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.location")}</th>
+                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.leader")}</th>
+                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">{t("common.parishes")}</th>
+                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">{t("common.communities")}</th>
+                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-center">{t("common.members")}</th>
+                                    <th className="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider text-right">{t("common.actions")}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-200">
@@ -429,27 +382,27 @@ export default function PresbyteriesPage() {
                                         </td>
                                         <td className="px-6 py-4 text-sm text-gray-900 font-bold text-center">{p.totalParishes}</td>
                                         <td className="px-6 py-4 text-sm text-epr-gold-600 font-bold text-center">{p.totalCommunities}</td>
-                                        <td className="px-6 py-4 text-sm text-blue-600 font-bold text-center">{p.totalMembers.toLocaleString()}</td>
+                                        <td className="px-6 py-4 text-sm text-blue-600 font-bold text-center">{fmtNum(p.totalMembers)}</td>
                                         <td className="px-6 py-4 text-right">
                                             <div className="flex items-center justify-end gap-2">
                                                 <button
                                                     onClick={() => router.push(`/presbyteries/${p.id}`)}
                                                     className="p-2 text-gray-500 hover:bg-gray-100 rounded-lg"
-                                                    title="View Details"
+                                                    title={t("common.viewDetails")}
                                                 >
                                                     <BarChart3 className="h-4 w-4" />
                                                 </button>
                                                 <button
                                                     onClick={() => handleEdit(p)}
                                                     className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"
-                                                    title="Edit"
+                                                    title={t("common.edit2")}
                                                 >
                                                     <Edit className="h-4 w-4" />
                                                 </button>
                                                 <button
                                                     onClick={() => setConfirmDelete({ id: p.id, isOpen: true })}
                                                     className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
-                                                    title="Delete"
+                                                    title={t("common.delete")}
                                                 >
                                                     <Trash2 className="h-4 w-4" />
                                                 </button>
@@ -468,7 +421,7 @@ export default function PresbyteriesPage() {
                         <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
                             <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
                                 <h3 className="text-xl font-bold text-gray-900">
-                                    {editingId ? "Edit Presbytery" : "Add New Presbytery"}
+                                    {editingId ? t("presbyteries.editPresbytery") : t("presbyteries.newPresbytery")}
                                 </h3>
                                 <button
                                     onClick={() => setShowModal(false)}
@@ -481,7 +434,7 @@ export default function PresbyteriesPage() {
                             <form onSubmit={handleSubmit} className="p-6 space-y-4">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Presbytery Name *
+                                        {t("presbyteries.presbyteryName2")}
                                     </label>
                                     <input
                                         type="text"
@@ -489,19 +442,19 @@ export default function PresbyteriesPage() {
                                         value={formData.name}
                                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                                         className="input-premium"
-                                        placeholder="e.g., Gitarama"
+                                        placeholder={t("presbyteries.eGGitarama")}
                                     />
                                 </div>
 
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Description
+                                        {t("common.description")}
                                     </label>
                                     <textarea
                                         value={formData.description || ""}
                                         onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                                         className="input-premium min-h-[80px]"
-                                        placeholder="Brief description of the presbytery..."
+                                        placeholder={t("presbyteries.aFewWordsAboutThePresbytery")}
                                         rows={3}
                                     />
                                 </div>
@@ -509,47 +462,47 @@ export default function PresbyteriesPage() {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Location
+                                            {t("common.location")}
                                         </label>
                                         <input
                                             type="text"
                                             value={formData.location}
                                             onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                                             className="input-premium"
-                                            placeholder="City/Region"
+                                            placeholder={t("presbyteries.town")}
                                         />
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Region
+                                            {t("presbyteries.region")}
                                         </label>
                                         <input
                                             type="text"
                                             value={formData.region}
                                             onChange={(e) => setFormData({ ...formData, region: e.target.value })}
                                             className="input-premium"
-                                            placeholder="Region"
+                                            placeholder={t("presbyteries.region")}
                                         />
                                     </div>
                                 </div>
 
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Leader Name
+                                        {t("common.leaderSName")}
                                     </label>
                                     <input
                                         type="text"
                                         value={formData.leaderName}
                                         onChange={(e) => setFormData({ ...formData, leaderName: e.target.value })}
                                         className="input-premium"
-                                        placeholder="Rev. Name"
+                                        placeholder={t("presbyteries.eGRevJeanMugabo")}
                                     />
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Leader Phone
+                                            {t("common.leaderSPhone")}
                                         </label>
                                         <input
                                             type="tel"
@@ -561,35 +514,35 @@ export default function PresbyteriesPage() {
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Leader Email
+                                            {t("common.leaderSEmail")}
                                         </label>
                                         <input
                                             type="email"
                                             value={formData.leaderEmail}
                                             onChange={(e) => setFormData({ ...formData, leaderEmail: e.target.value })}
                                             className="input-premium"
-                                            placeholder="email@example.com"
+                                            placeholder={t("presbyteries.emailExampleCom")}
                                         />
                                     </div>
                                 </div>
 
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                                        Office Address
+                                        {t("common.officeAddress")}
                                     </label>
                                     <input
                                         type="text"
                                         value={formData.officeAddress}
                                         onChange={(e) => setFormData({ ...formData, officeAddress: e.target.value })}
                                         className="input-premium"
-                                        placeholder="Office location"
+                                        placeholder={t("presbyteries.officeLocation")}
                                     />
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Office Phone
+                                            {t("common.officePhone")}
                                         </label>
                                         <input
                                             type="tel"
@@ -601,14 +554,14 @@ export default function PresbyteriesPage() {
                                     </div>
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-2">
-                                            Office Email
+                                            {t("common.officeEmail")}
                                         </label>
                                         <input
                                             type="email"
                                             value={formData.officeEmail}
                                             onChange={(e) => setFormData({ ...formData, officeEmail: e.target.value })}
                                             className="input-premium"
-                                            placeholder="office@example.com"
+                                            placeholder={t("presbyteries.officeExampleCom")}
                                         />
                                     </div>
                                 </div>
@@ -619,14 +572,14 @@ export default function PresbyteriesPage() {
                                         onClick={() => setShowModal(false)}
                                         className="btn-outline flex-1 py-4 text-xs tracking-widest"
                                     >
-                                        DISCARD
+                                        {t("common.discard")}
                                     </button>
                                     <button
                                         type="submit"
                                         disabled={isSubmitting}
                                         className="btn-epr flex-[2] py-4 text-xs tracking-widest disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
-                                        {isSubmitting ? "SAVING..." : (editingId ? "UPDATE PRESBYTERY" : "CREATE PRESBYTERY")}
+                                        {isSubmitting ? t("common.saving") : (editingId ? t("presbyteries.save") : t("presbyteries.addPresbytery"))}
                                     </button>
                                 </div>
                             </form>
@@ -637,12 +590,12 @@ export default function PresbyteriesPage() {
 
             <ConfirmationModal
                 isOpen={confirmDelete.isOpen}
-                title="Delete Presbytery"
-                message="Are you sure you want to delete this presbytery? This is a high-level administrative action that will affect all linked parishes, communities, and members within this presbytery. This action cannot be undone."
+                title={t("presbyteries.deletePresbytery")}
+                message={t("presbyteries.deleteThisPresbyteryItAffectsEvery")}
                 type="danger"
                 onConfirm={() => handleDelete(confirmDelete.id)}
                 onCancel={() => setConfirmDelete({ id: "", isOpen: false })}
-                confirmText="Delete Presbytery"
+                confirmText={t("presbyteries.deletePresbytery")}
                 isLoading={isActionLoading}
             />
         </AppShell>

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { initialLang } from "./i18n/core";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api";
 
@@ -16,6 +17,8 @@ api.interceptors.request.use((config) => {
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    // The API answers (errors, exports, certificates) in the language the person is using.
+    config.headers["Accept-Language"] = initialLang();
   }
   return config;
 });
@@ -35,7 +38,8 @@ api.interceptors.response.use(
       if (typeof window !== "undefined") {
         localStorage.removeItem("token");
         localStorage.removeItem("user");
-        window.location.href = "/login";
+        localStorage.removeItem("permissions");
+        if (!window.location.pathname.startsWith("/login")) window.location.href = "/login";
       }
     }
     return Promise.reject(error);

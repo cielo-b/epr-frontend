@@ -5,6 +5,7 @@ import { useRouter, useParams } from "next/navigation";
 import { authService, User } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import api from "@/lib/api";
+import { fmtNum, t } from "@/lib/i18n";
 import { useToast } from "@/components/ToastProvider";
 import {
     Church,
@@ -98,10 +99,10 @@ export default function PresbyterDetailsPage() {
         } catch (error: any) {
             console.error("Failed to load presbytery details:", error);
             if (error.response?.status === 404) {
-                addToast("Presbytery not found", "error");
+                addToast(t("presbyteryPage.thisPresbyteryDoesNotExist"), "error");
                 router.push("/presbyteries");
             } else {
-                addToast("Failed to load presbytery details", "error");
+                addToast(t("presbyteryPage.thePresbyteryCouldNotBeLoaded"), "error");
             }
         } finally {
             setLoading(false);
@@ -117,8 +118,8 @@ export default function PresbyterDetailsPage() {
 
     return (
         <AppShell
-            title={presbytery?.name || "Presbytery Details"}
-            subtitle="Detailed information and statistics"
+            title={presbytery?.name || t("presbyteryPage.presbytery")}
+            subtitle={t("common.detailsAndFigures")}
             userName={`${user.firstName} ${user.lastName}`}
             userRole={user.role}
             onLogout={handleLogout}
@@ -130,13 +131,13 @@ export default function PresbyterDetailsPage() {
                     className="flex items-center gap-2 text-gray-600 hover:text-epr-green-600 transition-colors"
                 >
                     <ArrowLeft className="h-5 w-5" />
-                    <span className="font-medium">Back to Presbyteries</span>
+                    <span className="font-medium">{t("presbyteryPage.backToPresbyteries")}</span>
                 </button>
 
                 {loading ? (
                     <div className="text-center py-20">
                         <div className="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-epr-green-600 border-r-transparent"></div>
-                        <p className="mt-4 text-gray-600">Loading presbytery details...</p>
+                        <p className="mt-4 text-gray-600">{t("presbyteryPage.loadingThePresbytery")}</p>
                     </div>
                 ) : presbytery ? (
                     <>
@@ -165,7 +166,7 @@ export default function PresbyterDetailsPage() {
                                     className="px-6 py-3 bg-white text-epr-green-600 rounded-xl font-bold hover:bg-epr-green-50 transition-all flex items-center gap-2"
                                 >
                                     <Edit className="h-5 w-5" />
-                                    Edit Details
+                                    {t("common.edit3")}
                                 </button>
                             </div>
                         </div>
@@ -180,7 +181,7 @@ export default function PresbyterDetailsPage() {
                                     <TrendingUp className="h-5 w-5 text-green-500" />
                                 </div>
                                 <p className="text-3xl font-bold text-gray-900">{statistics?.totalParishes || presbytery.totalParishes}</p>
-                                <p className="text-sm text-gray-600 mt-1">Total Parishes</p>
+                                <p className="text-sm text-gray-600 mt-1">{t("presbyteryPage.parishes")}</p>
                             </div>
 
                             <div className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow">
@@ -191,7 +192,7 @@ export default function PresbyterDetailsPage() {
                                     <TrendingUp className="h-5 w-5 text-green-500" />
                                 </div>
                                 <p className="text-3xl font-bold text-gray-900">{statistics?.totalCommunities || presbytery.totalCommunities}</p>
-                                <p className="text-sm text-gray-600 mt-1">Total Communities</p>
+                                <p className="text-sm text-gray-600 mt-1">{t("common.communities2")}</p>
                             </div>
 
                             <div className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow">
@@ -201,8 +202,8 @@ export default function PresbyterDetailsPage() {
                                     </div>
                                     <TrendingUp className="h-5 w-5 text-green-500" />
                                 </div>
-                                <p className="text-3xl font-bold text-gray-900">{(statistics?.totalMembers || presbytery.totalMembers).toLocaleString()}</p>
-                                <p className="text-sm text-gray-600 mt-1">Total Members</p>
+                                <p className="text-3xl font-bold text-gray-900">{fmtNum(statistics?.totalMembers || presbytery.totalMembers)}</p>
+                                <p className="text-sm text-gray-600 mt-1">{t("common.members2")}</p>
                             </div>
 
                             <div className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow">
@@ -213,7 +214,7 @@ export default function PresbyterDetailsPage() {
                                     <BarChart3 className="h-5 w-5 text-gray-400" />
                                 </div>
                                 <p className="text-3xl font-bold text-gray-900">{statistics?.totalFamilies || 0}</p>
-                                <p className="text-sm text-gray-600 mt-1">Total Families</p>
+                                <p className="text-sm text-gray-600 mt-1">{t("presbyteryPage.families")}</p>
                             </div>
                         </div>
 
@@ -223,18 +224,18 @@ export default function PresbyterDetailsPage() {
                             <div className="bg-white border border-gray-200 rounded-xl p-6">
                                 <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                                     <UserCheck className="h-5 w-5 text-epr-green-600" />
-                                    Leadership Information
+                                    {t("presbyteryPage.leadership")}
                                 </h3>
                                 <div className="space-y-4">
                                     {presbytery.leaderName ? (
                                         <>
                                             <div>
-                                                <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Leader Name</p>
+                                                <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("common.leaderSName")}</p>
                                                 <p className="text-gray-900 font-semibold">{presbytery.leaderName}</p>
                                             </div>
                                             {presbytery.leaderPhone && (
                                                 <div>
-                                                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Leader Phone</p>
+                                                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("common.leaderSPhone")}</p>
                                                     <p className="text-gray-900 flex items-center gap-2">
                                                         <Phone className="h-4 w-4 text-gray-400" />
                                                         {presbytery.leaderPhone}
@@ -243,7 +244,7 @@ export default function PresbyterDetailsPage() {
                                             )}
                                             {presbytery.leaderEmail && (
                                                 <div>
-                                                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Leader Email</p>
+                                                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("common.leaderSEmail")}</p>
                                                     <p className="text-gray-900 flex items-center gap-2">
                                                         <Mail className="h-4 w-4 text-gray-400" />
                                                         {presbytery.leaderEmail}
@@ -252,7 +253,7 @@ export default function PresbyterDetailsPage() {
                                             )}
                                         </>
                                     ) : (
-                                        <p className="text-gray-500 italic">No leader assigned</p>
+                                        <p className="text-gray-500 italic">{t("presbyteryPage.noLeaderAssignedYet")}</p>
                                     )}
                                 </div>
                             </div>
@@ -261,12 +262,12 @@ export default function PresbyterDetailsPage() {
                             <div className="bg-white border border-gray-200 rounded-xl p-6">
                                 <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                                     <Building className="h-5 w-5 text-epr-green-600" />
-                                    Office Information
+                                    {t("presbyteryPage.office")}
                                 </h3>
                                 <div className="space-y-4">
                                     {presbytery.officeAddress && (
                                         <div>
-                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Office Address</p>
+                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("common.officeAddress")}</p>
                                             <p className="text-gray-900 flex items-center gap-2">
                                                 <MapPin className="h-4 w-4 text-gray-400" />
                                                 {presbytery.officeAddress}
@@ -275,7 +276,7 @@ export default function PresbyterDetailsPage() {
                                     )}
                                     {presbytery.officePhone && (
                                         <div>
-                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Office Phone</p>
+                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("common.officePhone")}</p>
                                             <p className="text-gray-900 flex items-center gap-2">
                                                 <Phone className="h-4 w-4 text-gray-400" />
                                                 {presbytery.officePhone}
@@ -284,7 +285,7 @@ export default function PresbyterDetailsPage() {
                                     )}
                                     {presbytery.officeEmail && (
                                         <div>
-                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Office Email</p>
+                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("common.officeEmail")}</p>
                                             <p className="text-gray-900 flex items-center gap-2">
                                                 <Mail className="h-4 w-4 text-gray-400" />
                                                 {presbytery.officeEmail}
@@ -292,7 +293,7 @@ export default function PresbyterDetailsPage() {
                                         </div>
                                     )}
                                     {!presbytery.officeAddress && !presbytery.officePhone && !presbytery.officeEmail && (
-                                        <p className="text-gray-500 italic">No office information available</p>
+                                        <p className="text-gray-500 italic">{t("presbyteryPage.noOfficeDetailsYet")}</p>
                                     )}
                                 </div>
                             </div>
@@ -303,7 +304,7 @@ export default function PresbyterDetailsPage() {
                             <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
                                 <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                                     <Church className="h-5 w-5 text-epr-green-600" />
-                                    Parishes ({parishes.length})
+                                    {t("presbyteryPage.parishes2", { 0: parishes.length })}
                                 </h3>
                             </div>
                             {parishes.length > 0 ? (
@@ -311,11 +312,11 @@ export default function PresbyterDetailsPage() {
                                     <table className="w-full">
                                         <thead>
                                             <tr className="bg-gray-50 border-b border-gray-200">
-                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Parish Name</th>
-                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Code</th>
-                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Location</th>
-                                                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Communities</th>
-                                                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Members</th>
+                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.parishName")}</th>
+                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.code")}</th>
+                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.location")}</th>
+                                                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.communities")}</th>
+                                                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.members")}</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-gray-200">
@@ -329,7 +330,7 @@ export default function PresbyterDetailsPage() {
                                                     </td>
                                                     <td className="px-6 py-4 text-sm text-gray-600">{parish.location || "—"}</td>
                                                     <td className="px-6 py-4 text-center font-semibold text-gray-900">{parish.totalCommunities}</td>
-                                                    <td className="px-6 py-4 text-center font-semibold text-epr-green-600">{parish.totalMembers.toLocaleString()}</td>
+                                                    <td className="px-6 py-4 text-center font-semibold text-epr-green-600">{fmtNum(parish.totalMembers)}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -338,14 +339,14 @@ export default function PresbyterDetailsPage() {
                             ) : (
                                 <div className="px-6 py-12 text-center">
                                     <Church className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                                    <p className="text-gray-500">No parishes registered under this presbytery yet</p>
+                                    <p className="text-gray-500">{t("presbyteryPage.noParishesInThisPresbyteryYet")}</p>
                                 </div>
                             )}
                         </div>
                     </>
                 ) : (
                     <div className="text-center py-20">
-                        <p className="text-gray-500">Presbytery not found</p>
+                        <p className="text-gray-500">{t("presbyteryPage.thisPresbyteryDoesNotExist")}</p>
                     </div>
                 )}
             </div>

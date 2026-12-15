@@ -5,6 +5,7 @@ import { useRouter, useParams } from "next/navigation";
 import { authService, User } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import api from "@/lib/api";
+import { fmtDate, fmtNum, t } from "@/lib/i18n";
 import { useToast } from "@/components/ToastProvider";
 import {
     Church,
@@ -103,10 +104,10 @@ export default function ParishDetailsPage() {
         } catch (error: any) {
             console.error("Failed to load parish details:", error);
             if (error.response?.status === 404) {
-                addToast("Parish not found", "error");
+                addToast(t("parishPage.thisParishDoesNotExist"), "error");
                 router.push("/parishes");
             } else {
-                addToast("Failed to load parish details", "error");
+                addToast(t("parishPage.theParishCouldNotBeLoaded"), "error");
             }
         } finally {
             setLoading(false);
@@ -122,8 +123,8 @@ export default function ParishDetailsPage() {
 
     return (
         <AppShell
-            title={parish?.name || "Parish Details"}
-            subtitle="Detailed information and statistics"
+            title={parish?.name || t("parishPage.parish")}
+            subtitle={t("common.detailsAndFigures")}
             userName={`${user.firstName} ${user.lastName}`}
             userRole={user.role}
             onLogout={handleLogout}
@@ -135,13 +136,13 @@ export default function ParishDetailsPage() {
                     className="flex items-center gap-2 text-gray-600 hover:text-epr-green-600 transition-colors"
                 >
                     <ArrowLeft className="h-5 w-5" />
-                    <span className="font-medium">Back to Parishes</span>
+                    <span className="font-medium">{t("parishPage.backToParishes")}</span>
                 </button>
 
                 {loading ? (
                     <div className="text-center py-20">
                         <div className="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-epr-green-600 border-r-transparent"></div>
-                        <p className="mt-4 text-gray-600">Loading parish details...</p>
+                        <p className="mt-4 text-gray-600">{t("parishPage.loadingTheParish")}</p>
                     </div>
                 ) : parish ? (
                     <>
@@ -172,7 +173,7 @@ export default function ParishDetailsPage() {
                                         )}
                                         {parish.presbytery && (
                                             <p className="mt-2 text-epr-green-100 text-sm">
-                                                Presbytery: <span className="font-semibold">{parish.presbytery.name}</span>
+                                                {t("parishPage.presbytery")} <span className="font-semibold">{parish.presbytery.name}</span>
                                             </p>
                                         )}
                                     </div>
@@ -182,7 +183,7 @@ export default function ParishDetailsPage() {
                                     className="px-6 py-3 bg-white text-epr-green-600 rounded-xl font-bold hover:bg-epr-green-50 transition-all flex items-center gap-2"
                                 >
                                     <Edit className="h-5 w-5" />
-                                    Edit Details
+                                    {t("common.edit3")}
                                 </button>
                             </div>
                         </div>
@@ -197,7 +198,7 @@ export default function ParishDetailsPage() {
                                     <TrendingUp className="h-5 w-5 text-green-500" />
                                 </div>
                                 <p className="text-3xl font-bold text-gray-900">{statistics?.totalCommunities || parish.totalCommunities}</p>
-                                <p className="text-sm text-gray-600 mt-1">Total Communities</p>
+                                <p className="text-sm text-gray-600 mt-1">{t("common.communities2")}</p>
                             </div>
 
                             <div className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow">
@@ -207,8 +208,8 @@ export default function ParishDetailsPage() {
                                     </div>
                                     <TrendingUp className="h-5 w-5 text-green-500" />
                                 </div>
-                                <p className="text-3xl font-bold text-gray-900">{(statistics?.totalMembers || parish.totalMembers).toLocaleString()}</p>
-                                <p className="text-sm text-gray-600 mt-1">Total Members</p>
+                                <p className="text-3xl font-bold text-gray-900">{fmtNum(statistics?.totalMembers || parish.totalMembers)}</p>
+                                <p className="text-sm text-gray-600 mt-1">{t("common.members2")}</p>
                             </div>
 
                             <div className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow">
@@ -219,7 +220,7 @@ export default function ParishDetailsPage() {
                                     <BarChart3 className="h-5 w-5 text-gray-400" />
                                 </div>
                                 <p className="text-3xl font-bold text-gray-900">{statistics?.totalBaptisms || 0}</p>
-                                <p className="text-sm text-gray-600 mt-1">Total Baptisms</p>
+                                <p className="text-sm text-gray-600 mt-1">{t("parishPage.baptisms")}</p>
                             </div>
 
                             <div className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow">
@@ -230,7 +231,7 @@ export default function ParishDetailsPage() {
                                     <BarChart3 className="h-5 w-5 text-gray-400" />
                                 </div>
                                 <p className="text-3xl font-bold text-gray-900">{statistics?.totalConfirmations || 0}</p>
-                                <p className="text-sm text-gray-600 mt-1">Confirmations</p>
+                                <p className="text-sm text-gray-600 mt-1">{t("parishPage.confirmations")}</p>
                             </div>
 
                             <div className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow">
@@ -241,7 +242,7 @@ export default function ParishDetailsPage() {
                                     <BarChart3 className="h-5 w-5 text-gray-400" />
                                 </div>
                                 <p className="text-3xl font-bold text-gray-900">{statistics?.totalMarriages || 0}</p>
-                                <p className="text-sm text-gray-600 mt-1">Marriages</p>
+                                <p className="text-sm text-gray-600 mt-1">{t("parishPage.churchMarriages")}</p>
                             </div>
                         </div>
 
@@ -251,18 +252,18 @@ export default function ParishDetailsPage() {
                             <div className="bg-white border border-gray-200 rounded-xl p-6">
                                 <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                                     <UserIcon className="h-5 w-5 text-epr-green-600" />
-                                    Pastor Information
+                                    {t("parishPage.pastor")}
                                 </h3>
                                 <div className="space-y-4">
                                     {parish.pastorName ? (
                                         <>
                                             <div>
-                                                <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Pastor Name</p>
+                                                <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("parishPage.name")}</p>
                                                 <p className="text-gray-900 font-semibold">{parish.pastorName}</p>
                                             </div>
                                             {parish.pastorPhone && (
                                                 <div>
-                                                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Pastor Phone</p>
+                                                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("parishPage.phone")}</p>
                                                     <p className="text-gray-900 flex items-center gap-2">
                                                         <Phone className="h-4 w-4 text-gray-400" />
                                                         {parish.pastorPhone}
@@ -271,7 +272,7 @@ export default function ParishDetailsPage() {
                                             )}
                                             {parish.pastorEmail && (
                                                 <div>
-                                                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Pastor Email</p>
+                                                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("parishPage.email")}</p>
                                                     <p className="text-gray-900 flex items-center gap-2">
                                                         <Mail className="h-4 w-4 text-gray-400" />
                                                         {parish.pastorEmail}
@@ -280,7 +281,7 @@ export default function ParishDetailsPage() {
                                             )}
                                         </>
                                     ) : (
-                                        <p className="text-gray-500 italic">No pastor assigned</p>
+                                        <p className="text-gray-500 italic">{t("parishPage.noPastorAssignedYet")}</p>
                                     )}
                                 </div>
                             </div>
@@ -289,12 +290,12 @@ export default function ParishDetailsPage() {
                             <div className="bg-white border border-gray-200 rounded-xl p-6">
                                 <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                                     <Building className="h-5 w-5 text-epr-green-600" />
-                                    Church Contact Information
+                                    {t("parishPage.churchContactDetails")}
                                 </h3>
                                 <div className="space-y-4">
                                     {parish.churchAddress && (
                                         <div>
-                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Church Address</p>
+                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("parishPage.address")}</p>
                                             <p className="text-gray-900 flex items-center gap-2">
                                                 <MapPin className="h-4 w-4 text-gray-400" />
                                                 {parish.churchAddress}
@@ -303,7 +304,7 @@ export default function ParishDetailsPage() {
                                     )}
                                     {parish.churchPhone && (
                                         <div>
-                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Church Phone</p>
+                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("parishPage.phone2")}</p>
                                             <p className="text-gray-900 flex items-center gap-2">
                                                 <Phone className="h-4 w-4 text-gray-400" />
                                                 {parish.churchPhone}
@@ -312,7 +313,7 @@ export default function ParishDetailsPage() {
                                     )}
                                     {parish.churchEmail && (
                                         <div>
-                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">Church Email</p>
+                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("parishPage.email2")}</p>
                                             <p className="text-gray-900 flex items-center gap-2">
                                                 <Mail className="h-4 w-4 text-gray-400" />
                                                 {parish.churchEmail}
@@ -320,7 +321,7 @@ export default function ParishDetailsPage() {
                                         </div>
                                     )}
                                     {!parish.churchAddress && !parish.churchPhone && !parish.churchEmail && (
-                                        <p className="text-gray-500 italic">No church contact information available</p>
+                                        <p className="text-gray-500 italic">{t("parishPage.noContactDetailsYet")}</p>
                                     )}
                                 </div>
                             </div>
@@ -333,7 +334,7 @@ export default function ParishDetailsPage() {
                                     <div className="bg-white border border-gray-200 rounded-xl p-6">
                                         <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                                             <UserCheck className="h-5 w-5 text-epr-green-600" />
-                                            Administrator
+                                            {t("parishPage.administrator")}
                                         </h3>
                                         <p className="text-gray-900 font-semibold">{parish.administratorName}</p>
                                     </div>
@@ -342,14 +343,10 @@ export default function ParishDetailsPage() {
                                     <div className="bg-white border border-gray-200 rounded-xl p-6">
                                         <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                                             <Calendar className="h-5 w-5 text-epr-green-600" />
-                                            Founded Date
+                                            {t("parishPage.foundedOn")}
                                         </h3>
                                         <p className="text-gray-900 font-semibold">
-                                            {new Date(parish.foundedDate).toLocaleDateString('en-US', {
-                                                year: 'numeric',
-                                                month: 'long',
-                                                day: 'numeric'
-                                            })}
+                                            {fmtDate(parish.foundedDate)}
                                         </p>
                                     </div>
                                 )}
@@ -361,7 +358,7 @@ export default function ParishDetailsPage() {
                             <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
                                 <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                                     <Home className="h-5 w-5 text-epr-green-600" />
-                                    Communities ({communities.length})
+                                    {t("parishPage.communities", { 0: communities.length })}
                                 </h3>
                             </div>
                             {communities.length > 0 ? (
@@ -369,11 +366,11 @@ export default function ParishDetailsPage() {
                                     <table className="w-full">
                                         <thead>
                                             <tr className="bg-gray-50 border-b border-gray-200">
-                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Community Name</th>
-                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Code</th>
-                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">Location</th>
-                                                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Families</th>
-                                                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">Members</th>
+                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.communityName")}</th>
+                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.code")}</th>
+                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.location")}</th>
+                                                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.families")}</th>
+                                                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.members")}</th>
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-gray-200">
@@ -387,7 +384,7 @@ export default function ParishDetailsPage() {
                                                     </td>
                                                     <td className="px-6 py-4 text-sm text-gray-600">{community.location || "—"}</td>
                                                     <td className="px-6 py-4 text-center font-semibold text-gray-900">{community.totalFamilies || 0}</td>
-                                                    <td className="px-6 py-4 text-center font-semibold text-epr-green-600">{community.totalMembers.toLocaleString()}</td>
+                                                    <td className="px-6 py-4 text-center font-semibold text-epr-green-600">{fmtNum(community.totalMembers)}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
@@ -396,14 +393,14 @@ export default function ParishDetailsPage() {
                             ) : (
                                 <div className="px-6 py-12 text-center">
                                     <Home className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                                    <p className="text-gray-500">No communities registered under this parish yet</p>
+                                    <p className="text-gray-500">{t("parishPage.noCommunitiesInThisParishYet")}</p>
                                 </div>
                             )}
                         </div>
                     </>
                 ) : (
                     <div className="text-center py-20">
-                        <p className="text-gray-500">Parish not found</p>
+                        <p className="text-gray-500">{t("parishPage.thisParishDoesNotExist")}</p>
                     </div>
                 )}
             </div>

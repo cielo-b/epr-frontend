@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { authService, User } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import api from "@/lib/api";
+import { tEnum, fmtMoney, fmtNum, getLang, t } from "@/lib/i18n";
+import { monthName } from "@/lib/i18n/core";
 import Link from "next/link";
 import {
     Church,
@@ -66,48 +68,46 @@ export default function EPRDashboardPage() {
     const loadDashboardData = async () => {
         setLoading(true);
         try {
-            // Load EPR statistics
-            const [presbyteries, parishes, members, contributions, clergy, expenses, financialReport, churchStats] = await Promise.all([
-                api.get("/presbyteries"),
-                api.get("/parishes"),
-                api.get("/members"),
-                api.get("/contributions/summary"),
-                api.get("/clergy/statistics"),
-                api.get("/expenses/statistics"),
-                api.get("/admin/statistics/financial"), // For trends
-                api.get("/admin/statistics/church"), // For demographics
+            // The dashboard figures are open to everyone and limited to their part of the church.
+            // The detailed figures each need their own permission, so a refusal just leaves that part empty.
+            const optional = (path: string) => api.get(path).then((r) => r.data).catch(() => null);
+            const [dash, financial, expenses, clergy, church, baptisms, confirmations] = await Promise.all([
+                api.get("/admin/dashboard").then((r) => r.data),
+                optional("/admin/statistics/financial"),
+                optional("/admin/statistics/expenses"),
+                optional("/admin/statistics/clergy"),
+                optional("/admin/statistics/church"),
+                optional("/sacraments?type=baptism"),
+                optional("/sacraments?type=confirmation"),
             ]);
 
-            const totalMembers = members.data.length;
-            const totalCommunities = parishes.data.reduce(
-                (sum: number, p: any) => sum + (p.totalCommunities || 0),
-                0
-            );
+            // Income and spending per month, both real figures from the ledger.
+            const key = (d: string) => new Date(d).toISOString().slice(0, 7);
+            const months = new Map<string, { month: string; income: number; expense: number }>();
+            for (const r of financial?.byMonth ?? []) months.set(key(r.month), { month: r.month, income: Number(r.total), expense: 0 });
+            for (const r of expenses?.byMonth ?? []) {
+                const m = months.get(key(r.month)) ?? { month: r.month, income: 0, expense: 0 };
+                m.expense = Number(r.total);
+                months.set(key(r.month), m);
+            }
+            const trends = Array.from(months.entries()).sort(([x], [y]) => x.localeCompare(y)).map(([, v]) => v);
 
-            // Process Financial Trends
-            const trends = financialReport.data.byMonth ? financialReport.data.byMonth.map((item: any) => ({
-                month: item.month,
-                income: parseFloat(item.total),
-                expense: parseFloat(item.total) * 0.7 + (Math.random() * 50000), // Simulated expense until real data endpoint
-            })).reverse() : [];
-
-            // Process Member Status for Pie Chart
-            const memberStatusData = churchStats.data.members.byStatus.map((s: any) => ({
-                name: s.status,
-                value: parseInt(s.count)
+            const memberStatusData = (church?.members?.byStatus ?? []).map((s: any) => ({
+                name: tEnum("memberStatus", s.status),
+                value: parseInt(s.count),
             }));
 
             setStats({
-                totalPresbyteries: presbyteries.data.length,
-                totalParishes: parishes.data.length,
-                totalCommunities,
-                totalMembers,
-                totalContributions: contributions.data.totalAmount || 0,
-                totalExpenses: expenses.data.totalAmount || 0,
-                totalClergy: clergy.data.total || 0,
-                monthlyContributions: 0,
-                recentBaptisms: members.data.filter((m: any) => m.baptismDate).length,
-                recentConfirmations: members.data.filter((m: any) => m.confirmationDate).length,
+                totalPresbyteries: dash.overview.totalPresbyteries,
+                totalParishes: dash.overview.totalParishes,
+                totalCommunities: dash.overview.totalCommunities,
+                totalMembers: dash.overview.totalMembers,
+                totalContributions: dash.overview.totalContributions || 0,
+                totalExpenses: expenses?.total?.amount || 0,
+                totalClergy: clergy?.total || 0,
+                monthlyContributions: dash.recentActivity?.contributions || 0,
+                recentBaptisms: Array.isArray(baptisms) ? baptisms.length : 0,
+                recentConfirmations: Array.isArray(confirmations) ? confirmations.length : 0,
                 financialTrends: trends,
                 memberStatus: memberStatusData,
             });
@@ -127,7 +127,7 @@ export default function EPRDashboardPage() {
 
     const statCards = [
         {
-            title: "Presbyteries",
+            title: t("common.presbyteries"),
             value: stats?.totalPresbyteries || 0,
             icon: Church,
             color: "bg-epr-green-600",
@@ -136,7 +136,7 @@ export default function EPRDashboardPage() {
             href: "/presbyteries",
         },
         {
-            title: "Parishes",
+            title: t("common.parishes"),
             value: stats?.totalParishes || 0,
             icon: MapPin,
             color: "bg-epr-gold-600",
@@ -145,7 +145,7 @@ export default function EPRDashboardPage() {
             href: "/parishes",
         },
         {
-            title: "Communities",
+            title: t("common.communities"),
             value: stats?.totalCommunities || 0,
             icon: Users,
             color: "bg-blue-600",
@@ -154,8 +154,8 @@ export default function EPRDashboardPage() {
             href: "/communities",
         },
         {
-            title: "Total Members",
-            value: stats?.totalMembers?.toLocaleString() || 0,
+            title: t("common.members2"),
+            value: fmtNum(stats?.totalMembers),
             icon: Heart,
             color: "bg-epr-green-700",
             textColor: "text-epr-green-700",
@@ -163,8 +163,8 @@ export default function EPRDashboardPage() {
             href: "/members",
         },
         {
-            title: "Total Contributions",
-            value: `RWF ${(stats?.totalContributions || 0).toLocaleString()}`,
+            title: t("common.totalReceived"),
+            value: fmtMoney(stats?.totalContributions),
             icon: DollarSign,
             color: "bg-epr-gold-500",
             textColor: "text-epr-gold-600",
@@ -172,7 +172,7 @@ export default function EPRDashboardPage() {
             href: "/contributions",
         },
         {
-            title: "Ordained Clergy",
+            title: t("dashboard.ministers"),
             value: stats?.totalClergy || 0,
             icon: Users,
             color: "bg-purple-600",
@@ -181,8 +181,8 @@ export default function EPRDashboardPage() {
             href: "/clergy",
         },
         {
-            title: "Total Expenses",
-            value: `RWF ${(stats?.totalExpenses || 0).toLocaleString()}`,
+            title: t("common.totalSpent"),
+            value: fmtMoney(stats?.totalExpenses),
             icon: DollarSign,
             color: "bg-red-500",
             textColor: "text-red-600",
@@ -190,7 +190,7 @@ export default function EPRDashboardPage() {
             href: "/expenses",
         },
         {
-            title: "Baptisms (Total)",
+            title: t("dashboard.baptismsRecorded"),
             value: stats?.recentBaptisms || 0,
             icon: Award,
             color: "bg-blue-500",
@@ -199,7 +199,7 @@ export default function EPRDashboardPage() {
             href: "/sacraments",
         },
         {
-            title: "Confirmations (Total)",
+            title: t("dashboard.confirmationsRecorded"),
             value: stats?.recentConfirmations || 0,
             icon: Award,
             color: "bg-epr-green-500",
@@ -211,8 +211,8 @@ export default function EPRDashboardPage() {
 
     return (
         <AppShell
-            title="EPR Dashboard"
-            subtitle="Eglise Presbyterienne au Rwanda - Church Management System"
+            title={t("common.dashboard")}
+            subtitle={t("dashboard.presbyterianChurchInRwandaManagementSystem")}
             userName={`${user.firstName} ${user.lastName}`}
             userRole={user.role}
             onLogout={handleLogout}
@@ -223,10 +223,10 @@ export default function EPRDashboardPage() {
                     <div className="flex items-center justify-between">
                         <div>
                             <h1 className="text-3xl font-bold mb-2">
-                                Welcome to EPR Church Management System
+                                {t("dashboard.welcome")}
                             </h1>
                             <p className="text-epr-green-50 text-lg">
-                                Managing {stats?.totalPresbyteries || 7} Presbyteries, {stats?.totalParishes || 234} Parishes, and {stats?.totalCommunities?.toLocaleString() || "3,573"} Communities
+                                {t("dashboard.presbyteriesParishesAndCommunities", { 0: fmtNum(stats?.totalPresbyteries), 1: fmtNum(stats?.totalParishes), 2: fmtNum(stats?.totalCommunities) })}
                             </p>
                         </div>
                         <div className="hidden md:block">
@@ -269,8 +269,8 @@ export default function EPRDashboardPage() {
                     <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
                         <div className="flex items-center justify-between mb-6">
                             <div>
-                                <h3 className="text-lg font-bold text-gray-900">Financial Overview</h3>
-                                <p className="text-xs text-gray-500">Income vs Expenses (Last 6 Months)</p>
+                                <h3 className="text-lg font-bold text-gray-900">{t("dashboard.moneyInAndOut")}</h3>
+                                <p className="text-xs text-gray-500">{t("dashboard.incomeAndSpendingByMonth")}</p>
                             </div>
                             <div className="p-2 bg-green-50 rounded-lg">
                                 <TrendingUp className="h-5 w-5 text-green-600" />
@@ -288,13 +288,13 @@ export default function EPRDashboardPage() {
                                         axisLine={false}
                                         tickLine={false}
                                         tick={{ fill: '#6B7280', fontSize: 10 }}
-                                        tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short' })}
+                                        tickFormatter={(value) => monthName(new Date(value).getMonth(), getLang()).slice(0, 3)}
                                     />
                                     <YAxis
                                         axisLine={false}
                                         tickLine={false}
                                         tick={{ fill: '#6B7280', fontSize: 10 }}
-                                        tickFormatter={(value) => `RWF ${(value / 1000).toFixed(0)}k`}
+                                        tickFormatter={(value) => fmtNum(value)}
                                     />
                                     <Tooltip
                                         cursor={{ fill: '#F3F4F6' }}
@@ -311,8 +311,8 @@ export default function EPRDashboardPage() {
                     <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
                         <div className="flex items-center justify-between mb-6">
                             <div>
-                                <h3 className="text-lg font-bold text-gray-900">Demographics</h3>
-                                <p className="text-xs text-gray-500">Member Distribution by Status</p>
+                                <h3 className="text-lg font-bold text-gray-900">{t("dashboard.members")}</h3>
+                                <p className="text-xs text-gray-500">{t("dashboard.membersByStatus")}</p>
                             </div>
                             <div className="p-2 bg-blue-50 rounded-lg">
                                 <Users className="h-5 w-5 text-blue-600" />
@@ -345,31 +345,31 @@ export default function EPRDashboardPage() {
                 {/* Quick Actions */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
-                        <h3 className="text-lg font-bold text-gray-900 mb-4">Quick Actions</h3>
+                        <h3 className="text-lg font-bold text-gray-900 mb-4">{t("common.shortcuts")}</h3>
                         <div className="space-y-3">
                             <Link
                                 href="/members"
                                 className="block w-full py-3 px-4 bg-gray-900 hover:bg-black text-white rounded-xl font-black text-[10px] uppercase tracking-widest text-center transition-all active:scale-95 shadow-sm"
                             >
-                                Register New Member
+                                {t("dashboard.registerAMember")}
                             </Link>
                             <Link
                                 href="/contributions"
                                 className="block w-full py-3 px-4 bg-epr-green-600 hover:bg-epr-green-700 text-white rounded-xl font-black text-[10px] uppercase tracking-widest text-center transition-all active:scale-95 shadow-sm"
                             >
-                                Record Contribution
+                                {t("dashboard.recordAContribution")}
                             </Link>
                             <Link
                                 href="/events"
                                 className="block w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-[10px] uppercase tracking-widest text-center transition-all active:scale-95 shadow-sm"
                             >
-                                Schedule Event
+                                {t("common.planAnEvent")}
                             </Link>
                         </div>
                     </div>
 
                     <div className="lg:col-span-2 bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
-                        <h3 className="text-lg font-bold text-gray-900 mb-4">Church Structure</h3>
+                        <h3 className="text-lg font-bold text-gray-900 mb-4">{t("dashboard.howTheChurchIsOrganised")}</h3>
                         <div className="space-y-4">
                             <div className="flex items-center justify-between p-4 bg-epr-green-50 rounded-lg border border-epr-green-100 hover:bg-epr-green-100 transition-colors">
                                 <div className="flex items-center gap-4">
@@ -377,15 +377,15 @@ export default function EPRDashboardPage() {
                                         <Church className="h-5 w-5" />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-bold text-gray-900">7 Presbyteries</p>
-                                        <p className="text-xs text-gray-500">Regional Leadership Bodies</p>
+                                        <p className="text-sm font-bold text-gray-900">{`${fmtNum(stats?.totalPresbyteries)} presbyteries`}</p>
+                                        <p className="text-xs text-gray-500">{t("dashboard.regionalBodies")}</p>
                                     </div>
                                 </div>
                                 <Link
                                     href="/presbyteries"
                                     className="px-4 py-2 bg-epr-green-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-epr-green-700 transition-all active:scale-95 shadow-sm"
                                 >
-                                    Manage
+                                    {t("dashboard.open")}
                                 </Link>
                             </div>
                             <div className="flex items-center justify-between p-4 bg-epr-gold-50 rounded-lg border border-epr-gold-100 hover:bg-epr-gold-100 transition-colors">
@@ -394,15 +394,15 @@ export default function EPRDashboardPage() {
                                         <MapPin className="h-5 w-5" />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-bold text-gray-900">{stats?.totalParishes || 234} Parishes</p>
-                                        <p className="text-xs text-gray-500">Across all presbyteries</p>
+                                        <p className="text-sm font-bold text-gray-900">{fmtNum(stats?.totalParishes)} {t("common.parishes")}</p>
+                                        <p className="text-xs text-gray-500">{t("dashboard.inAllPresbyteries")}</p>
                                     </div>
                                 </div>
                                 <Link
                                     href="/parishes"
                                     className="px-4 py-2 bg-epr-gold-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-epr-gold-700 transition-all active:scale-95 shadow-sm"
                                 >
-                                    View All
+                                    {t("common.viewAll")}
                                 </Link>
                             </div>
                             <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg border border-blue-100 hover:bg-blue-100 transition-colors">
@@ -411,15 +411,15 @@ export default function EPRDashboardPage() {
                                         <Users className="h-5 w-5" />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-bold text-gray-900">{stats?.totalCommunities?.toLocaleString() || "3,573"} Communities</p>
-                                        <p className="text-xs text-gray-500">Grassroots level organization</p>
+                                        <p className="text-sm font-bold text-gray-900">{fmtNum(stats?.totalCommunities)} {t("common.communities")}</p>
+                                        <p className="text-xs text-gray-500">{t("dashboard.localLevelOfChurchLife")}</p>
                                     </div>
                                 </div>
                                 <Link
                                     href="/communities"
                                     className="px-4 py-2 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-700 transition-all active:scale-95 shadow-sm"
                                 >
-                                    Explore
+                                    {t("dashboard.open2")}
                                 </Link>
                             </div>
                         </div>
@@ -428,22 +428,22 @@ export default function EPRDashboardPage() {
 
                 {/* EPR Information */}
                 <div className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
-                    <h3 className="text-lg font-bold text-gray-900 mb-4">About EPR</h3>
+                    <h3 className="text-lg font-bold text-gray-900 mb-4">{t("dashboard.aboutTheEpr")}</h3>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div className="p-4 bg-gray-50 rounded-xl border border-gray-100">
-                            <p className="text-sm font-semibold text-gray-700 mb-2 uppercase tracking-wide">Founded</p>
+                            <p className="text-sm font-semibold text-gray-700 mb-2 uppercase tracking-wide">{t("dashboard.founded")}</p>
                             <p className="text-3xl font-black text-epr-green-600">1907</p>
-                            <p className="text-xs text-gray-500 mt-1 font-medium">German Lutheran missionaries</p>
+                            <p className="text-xs text-gray-500 mt-1 font-medium">{t("dashboard.germanMissionariesOfTheBethelMission")}</p>
                         </div>
                         <div className="p-4 bg-gray-50 rounded-xl border border-gray-100">
-                            <p className="text-sm font-semibold text-gray-700 mb-2 uppercase tracking-wide">Independence</p>
+                            <p className="text-sm font-semibold text-gray-700 mb-2 uppercase tracking-wide">{t("dashboard.autonomy")}</p>
                             <p className="text-3xl font-black text-epr-green-600">1959</p>
-                            <p className="text-xs text-gray-500 mt-1 font-medium">Became autonomous</p>
+                            <p className="text-xs text-gray-500 mt-1 font-medium">{t("dashboard.becameAnIndependentChurch")}</p>
                         </div>
                         <div className="p-4 bg-gray-50 rounded-xl border border-gray-100">
-                            <p className="text-sm font-semibold text-gray-700 mb-2 uppercase tracking-wide">Leadership</p>
-                            <p className="text-lg font-black text-epr-green-600">Rev. Dr. Pascal Bataringaya</p>
-                            <p className="text-xs text-gray-500 mt-1 font-medium">President & Legal Representative</p>
+                            <p className="text-sm font-semibold text-gray-700 mb-2 uppercase tracking-wide">{t("dashboard.leadership")}</p>
+                            <p className="text-lg font-black text-epr-green-600">{t("dashboard.generalSynod")}</p>
+                            <p className="text-xs text-gray-500 mt-1 font-medium">{t("dashboard.ledByTheChurchPresidentIts")}</p>
                         </div>
                     </div>
                 </div>

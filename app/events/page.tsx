@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { authService, User } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import api from "@/lib/api";
+import { clean, apiError } from "@/lib/forms";
+import { enumOptions, tEnum, fmtDate, getLang, t } from "@/lib/i18n";
+import { monthName } from "@/lib/i18n/core";
 import { useToast } from "@/components/ToastProvider";
 import { ConfirmationModal } from "@/components/ConfirmationModal";
 import { TableSkeleton } from "@/components/Skeleton";
@@ -37,9 +40,9 @@ interface ChurchEvent {
     endDate: string;
     location?: string;
     parishId?: string;
-    expectedAttendees: number;
-    actualAttendees: number;
-    status: "PLANNED" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "POSTPONED";
+    expectedAttendance: number;
+    actualAttendance?: number;
+    status: string;
     isRecurring: boolean;
     notes?: string;
     speakers?: string[];
@@ -63,13 +66,13 @@ export default function EventsPage() {
     const [formData, setFormData] = useState({
         title: "",
         description: "",
-        type: "WORSHIP",
+        type: "worship_service",
         startDate: "",
         endDate: "",
         location: "",
         parishId: "",
-        expectedAttendees: 0,
-        status: "PLANNED",
+        expectedAttendance: 0,
+        status: "scheduled",
         isRecurring: false,
         notes: "",
         speakers: "" as any,
@@ -106,10 +109,18 @@ export default function EventsPage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         try {
-            const payload = {
+            const speakers = typeof formData.speakers === "string"
+                ? formData.speakers.split(",").map((s: string) => s.trim()).filter(Boolean)
+                : formData.speakers;
+            // Dates from the form are local times: send them with the time zone so the server stores the right moment.
+            const iso = (v: string) => (v ? new Date(v).toISOString() : "");
+            const payload = clean({
                 ...formData,
-                speakers: typeof formData.speakers === "string" ? formData.speakers.split(",").map(s => s.trim()) : formData.speakers
-            };
+                startDate: iso(formData.startDate),
+                endDate: iso(formData.endDate),
+                expectedAttendance: Number(formData.expectedAttendance) || 0,
+                speakers,
+            });
 
             if (editingEvent) {
                 await api.patch(`/events/${editingEvent.id}`, payload);
@@ -119,9 +130,9 @@ export default function EventsPage() {
             setShowModal(false);
             resetForm();
             loadInitialData();
-            addToast(`Event ${editingEvent ? 'updated' : 'scheduled'} successfully`, "success");
+            addToast(editingEvent ? t("events.eventUpdated") : t("events.eventAddedToTheCalendar"), "success");
         } catch (error: any) {
-            addToast(error.response?.data?.message || "Operation failed", "error");
+            addToast(apiError(error), "error");
         }
     };
 
@@ -129,13 +140,13 @@ export default function EventsPage() {
         setFormData({
             title: "",
             description: "",
-            type: "WORSHIP",
+            type: "worship_service",
             startDate: "",
             endDate: "",
             location: "",
             parishId: "",
-            expectedAttendees: 0,
-            status: "PLANNED",
+            expectedAttendance: 0,
+            status: "scheduled",
             isRecurring: false,
             notes: "",
             speakers: "",
@@ -150,10 +161,10 @@ export default function EventsPage() {
             description: event.description || "",
             type: event.type,
             startDate: event.startDate.substring(0, 16),
-            endDate: event.endDate.substring(0, 16),
+            endDate: event.endDate ? event.endDate.substring(0, 16) : "",
             location: event.location || "",
             parishId: event.parishId || "",
-            expectedAttendees: event.expectedAttendees,
+            expectedAttendance: event.expectedAttendance ?? 0,
             status: event.status,
             isRecurring: event.isRecurring,
             notes: event.notes || "",
@@ -168,9 +179,9 @@ export default function EventsPage() {
             await api.delete(`/events/${id}`);
             setConfirmDelete({ id: "", isOpen: false });
             loadInitialData();
-            addToast("Event removed from calendar", "success");
+            addToast(t("events.eventDeleted"), "success");
         } catch (error) {
-            addToast("Failed to cancel event", "error");
+            addToast(t("events.theEventCouldNotBeDeleted"), "error");
         } finally {
             setIsActionLoading(false);
         }
@@ -220,7 +231,7 @@ export default function EventsPage() {
                                 <p className="text-[10px] font-bold text-gray-800 truncate mb-1">{e.title}</p>
                                 <div className="flex items-center gap-1">
                                     <Clock className="h-2 w-2 text-gray-400" />
-                                    <span className="text-[8px] text-gray-500">{new Date(e.startDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                    <span className="text-[8px] text-gray-500">{new Date(e.startDate).toTimeString().slice(0, 5)}</span>
                                 </div>
                             </button>
                         ))}
@@ -234,21 +245,21 @@ export default function EventsPage() {
 
     const getStatusBadge = (status: string) => {
         const styles: any = {
-            PLANNED: "bg-gray-100 text-gray-700",
-            CONFIRMED: "bg-blue-100 text-blue-700",
-            IN_PROGRESS: "bg-yellow-100 text-yellow-700",
-            COMPLETED: "bg-green-100 text-green-700",
-            CANCELLED: "bg-red-100 text-red-700",
+            scheduled: "bg-blue-100 text-blue-700",
+            in_progress: "bg-yellow-100 text-yellow-700",
+            completed: "bg-green-100 text-green-700",
+            cancelled: "bg-red-100 text-red-700",
+            postponed: "bg-gray-100 text-gray-700",
         };
-        return <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${styles[status] || styles.PLANNED}`}>{status}</span>;
+        return <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${styles[status] || styles.scheduled}`}>{tEnum("eventStatus", status)}</span>;
     };
 
     if (!user) return null;
 
     return (
         <AppShell
-            title="Event Management"
-            subtitle="Church calendar, schedules, and attendance tracking"
+            title={t("events.events")}
+            subtitle={t("events.theChurchCalendarAndAttendance")}
             userName={`${user.firstName} ${user.lastName}`}
             userRole={user.role}
             onLogout={() => { authService.logout(); router.push("/login"); }}
@@ -258,7 +269,7 @@ export default function EventsPage() {
                 <div className="flex flex-col md:flex-row justify-between items-center bg-white border border-gray-100 p-4 rounded-xl shadow-sm gap-4">
                     <div className="flex items-center gap-4">
                         <h2 className="text-xl font-bold text-gray-900 min-w-[200px]">
-                            {currentDate.toLocaleString('default', { month: 'long', year: 'numeric' })}
+                            {monthName(currentDate.getMonth(), getLang())} {currentDate.getFullYear()}
                         </h2>
                         <div className="flex p-1 bg-gray-100 rounded-lg">
                             <button
@@ -271,7 +282,7 @@ export default function EventsPage() {
                                 onClick={() => setCurrentDate(new Date())}
                                 className="px-3 text-xs font-bold text-gray-600 hover:text-epr-green-600 border-x border-gray-200"
                             >
-                                Today
+                                {t("events.today")}
                             </button>
                             <button
                                 onClick={() => setCurrentDate(new Date(currentDate.setMonth(currentDate.getMonth() + 1)))}
@@ -289,14 +300,14 @@ export default function EventsPage() {
                                 className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all text-sm font-bold ${viewMode === "calendar" ? "bg-white text-epr-green-600 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
                             >
                                 <CalendarDays className="h-4 w-4" />
-                                Calendar
+                                {t("events.calendar")}
                             </button>
                             <button
                                 onClick={() => setViewMode("list")}
                                 className={`flex items-center gap-2 px-4 py-2 rounded-md transition-all text-sm font-bold ${viewMode === "list" ? "bg-white text-epr-green-600 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
                             >
                                 <LayoutList className="h-4 w-4" />
-                                List View
+                                {t("events.list")}
                             </button>
                         </div>
                         <button
@@ -304,7 +315,7 @@ export default function EventsPage() {
                             className="btn-epr"
                         >
                             <Plus className="h-5 w-5 mr-2" />
-                            Add Event
+                            {t("events.addAnEvent")}
                         </button>
                     </div>
                 </div>
@@ -313,12 +324,12 @@ export default function EventsPage() {
                 {loading ? (
                     <div className="py-20 flex flex-col items-center">
                         <div className="animate-spin rounded-full h-12 w-12 border-4 border-epr-green-100 border-t-epr-green-600 mb-4"></div>
-                        <p className="text-gray-500 font-medium tracking-wide">Syncing calendar records...</p>
+                        <p className="text-gray-500 font-medium tracking-wide">{t("events.loadingTheCalendar")}</p>
                     </div>
                 ) : viewMode === "calendar" ? (
                     <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
                         <div className="grid grid-cols-7 bg-gray-50 border-b border-gray-200">
-                            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+                            {[t("events.sun"), t("events.mon"), t("events.tue"), t("events.wed"), t("events.thu"), t("events.fri"), t("events.sat")].map(day => (
                                 <div key={day} className="py-3 text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest">{day}</div>
                             ))}
                         </div>
@@ -347,18 +358,18 @@ export default function EventsPage() {
                                 <div className="space-y-2 mb-4">
                                     <div className="flex items-center gap-2 text-sm text-gray-600">
                                         <Clock className="h-4 w-4 text-gray-400" />
-                                        {new Date(event.startDate).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                        {fmtDate(event.startDate, true)}
                                     </div>
                                     <div className="flex items-center gap-2 text-sm text-gray-600">
                                         <MapPin className="h-4 w-4 text-gray-400" />
-                                        {event.location || "Online / TBD"}
+                                        {event.location || t("events.placeToBeConfirmed")}
                                     </div>
                                 </div>
                                 <div className="flex items-center justify-between pt-4 border-t border-gray-100">
                                     {getStatusBadge(event.status)}
                                     <div className="flex items-center gap-1.5 text-xs font-bold text-gray-400">
                                         <Users className="h-3.5 w-3.5" />
-                                        {event.expectedAttendees} expected
+                                        {t("events.expected", { n: event.expectedAttendance ?? 0 })}
                                     </div>
                                 </div>
                             </div>
@@ -366,7 +377,7 @@ export default function EventsPage() {
                         {events.length === 0 && (
                             <div className="col-span-full py-20 text-center bg-white border border-dashed border-gray-200 rounded-xl">
                                 <Bell className="h-12 w-12 text-gray-200 mx-auto mb-3" />
-                                <p className="text-gray-500 font-medium">No events scheduled for this month.</p>
+                                <p className="text-gray-500 font-medium">{t("events.noEventsThisMonth")}</p>
                             </div>
                         )}
                     </div>
@@ -379,8 +390,8 @@ export default function EventsPage() {
                     <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden shadow-2xl animate-in zoom-in-95 duration-200">
                         <div className="sticky top-0 bg-white/90 backdrop-blur-md px-8 py-6 border-b border-gray-50 flex justify-between items-center z-10">
                             <div>
-                                <h2 className="text-2xl font-bold text-gray-900">{editingEvent ? "Modify Gathering" : "Schedule Event"}</h2>
-                                <p className="text-sm text-gray-500">Coordinate ecclesiastical activities and meetings</p>
+                                <h2 className="text-2xl font-bold text-gray-900">{editingEvent ? t("events.event") : t("common.planAnEvent")}</h2>
+                                <p className="text-sm text-gray-500">{t("events.servicesMeetingsAndOtherChurchActivities")}</p>
                             </div>
                             <button onClick={() => setShowModal(false)} className="p-2 text-gray-300 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-all">
                                 <X className="h-6 w-6" />
@@ -390,10 +401,10 @@ export default function EventsPage() {
                         <form onSubmit={handleSubmit} className="overflow-y-auto max-h-[calc(90vh-140px)] p-8 space-y-8">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div className="space-y-2 md:col-span-2">
-                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">Event Title *</label>
+                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">{t("events.title")}</label>
                                     <input
                                         type="text" required
-                                        placeholder="e.g. Annual General Conference 2026"
+                                        placeholder={t("events.eGParishCouncilMarch2026")}
                                         value={formData.title}
                                         onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                                         className="w-full px-5 py-3 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:bg-white focus:border-epr-green-500 transition-all outline-none font-semibold"
@@ -401,40 +412,29 @@ export default function EventsPage() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">Nature of Event</label>
+                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">{t("events.kindOfEvent")}</label>
                                     <select
                                         value={formData.type}
                                         onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                                         className="w-full px-5 py-3 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:bg-white focus:border-epr-green-500 transition-all outline-none"
                                     >
-                                        <option value="WORSHIP">Worship Service</option>
-                                        <option value="MEETING">Committees & Council</option>
-                                        <option value="CONFERENCE">National Conference</option>
-                                        <option value="RETREAT">Spiritual Retreat</option>
-                                        <option value="TRAINING">Leader Training</option>
-                                        <option value="WEDDING">Holy Matrimony</option>
-                                        <option value="BAPTISM">Holy Baptism</option>
-                                        <option value="OTHER">Other Activity</option>
+                                        {enumOptions("eventType").map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                                     </select>
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">Event Status</label>
+                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">{t("events.status")}</label>
                                     <select
                                         value={formData.status}
                                         onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
                                         className="w-full px-5 py-3 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:bg-white focus:border-epr-green-500 transition-all outline-none"
                                     >
-                                        <option value="PLANNED">Planned</option>
-                                        <option value="CONFIRMED">Confirmed</option>
-                                        <option value="IN_PROGRESS">In Progress</option>
-                                        <option value="COMPLETED">Completed</option>
-                                        <option value="CANCELLED">Cancelled</option>
+                                        {enumOptions("eventStatus").map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                                     </select>
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">Start Time *</label>
+                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">{t("events.starts")}</label>
                                     <input
                                         type="datetime-local" required
                                         value={formData.startDate}
@@ -444,7 +444,7 @@ export default function EventsPage() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">End Time *</label>
+                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">{t("events.ends")}</label>
                                     <input
                                         type="datetime-local" required
                                         value={formData.endDate}
@@ -454,10 +454,10 @@ export default function EventsPage() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">Venue / Platform</label>
+                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">{t("events.place")}</label>
                                     <input
                                         type="text"
-                                        placeholder="Physical address or Zoom link"
+                                        placeholder={t("events.addressOrLinkForAnOnline")}
                                         value={formData.location}
                                         onChange={(e) => setFormData({ ...formData, location: e.target.value })}
                                         className="w-full px-5 py-3 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:bg-white focus:border-epr-green-500 transition-all outline-none"
@@ -465,22 +465,22 @@ export default function EventsPage() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">Target Parish</label>
+                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">{t("events.parish")}</label>
                                     <select
                                         value={formData.parishId}
                                         onChange={(e) => setFormData({ ...formData, parishId: e.target.value })}
                                         className="w-full px-5 py-3 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:bg-white focus:border-epr-green-500 transition-all outline-none"
                                     >
-                                        <option value="">National / Multi-Parish</option>
+                                        <option value="">{t("events.wholeChurchSeveralParishes")}</option>
                                         {parishes.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                                     </select>
                                 </div>
 
                                 <div className="space-y-2 md:col-span-2">
-                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">Key Speakers / Ministers (comma separated)</label>
+                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">{t("events.speakersOrMinistersSeparateNamesWith")}</label>
                                     <input
                                         type="text"
-                                        placeholder="Rev. Dr. Pascal, Bishop Jane Doe, etc."
+                                        placeholder={t("events.eGRevJeanMugaboPastor")}
                                         value={formData.speakers}
                                         onChange={(e) => setFormData({ ...formData, speakers: e.target.value })}
                                         className="w-full px-5 py-3 bg-gray-50 border border-gray-100 rounded-xl focus:ring-4 focus:ring-epr-green-500/10 focus:bg-white focus:border-epr-green-500 transition-all outline-none"
@@ -488,7 +488,7 @@ export default function EventsPage() {
                                 </div>
 
                                 <div className="space-y-2 md:col-span-2">
-                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">Detailed Agenda / Brief</label>
+                                    <label className="text-xs font-bold text-gray-400 uppercase tracking-widest ml-1">{t("events.programmeNotes")}</label>
                                     <textarea
                                         rows={4}
                                         value={formData.description}
@@ -504,13 +504,13 @@ export default function EventsPage() {
                                     onClick={() => setShowModal(false)}
                                     className="btn-outline flex-1 py-4 text-xs tracking-widest"
                                 >
-                                    DISCARD
+                                    {t("common.discard")}
                                 </button>
                                 <button
                                     type="submit"
                                     className="btn-epr flex-[2] py-4 text-xs tracking-widest"
                                 >
-                                    CONFIRM SCHEDULE
+                                    {t("events.saveEvent")}
                                 </button>
                             </div>
                         </form>
@@ -520,12 +520,12 @@ export default function EventsPage() {
 
             <ConfirmationModal
                 isOpen={confirmDelete.isOpen}
-                title="Cancel Event"
-                message="Are you sure you want to remove this event from the calendar? This will notify any registered attendees and cannot be undone."
+                title={t("events.deleteEvent")}
+                message={t("events.deleteThisEventFromTheCalendar")}
                 type="danger"
                 onConfirm={() => handleDelete(confirmDelete.id)}
                 onCancel={() => setConfirmDelete({ id: "", isOpen: false })}
-                confirmText="Cancel Event"
+                confirmText={t("events.deleteEvent")}
                 isLoading={isActionLoading}
             />
         </AppShell>

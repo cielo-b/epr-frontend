@@ -23,28 +23,11 @@ export enum UserRole {
   MEMBER = "MEMBER",
 }
 
-export const canCreateUsers = (role: string): boolean => {
-  return [UserRole.SUPERADMIN, UserRole.CHURCH_PRESIDENT, UserRole.CHURCH_SECRETARY].includes(role as UserRole);
-};
+import { tEnum } from "@/lib/i18n";
+import { authService } from "@/lib/auth";
 
-export const getRoleDisplayName = (role: string): string => {
-  const roleMap: Record<string, string> = {
-    SUPERADMIN: "Super Admin",
-    CHURCH_PRESIDENT: "Church President",
-    CHURCH_VICE_PRESIDENT: "Vice President",
-    CHURCH_SECRETARY: "General Secretary",
-    CHURCH_ACCOUNTANT: "General Accountant",
-    CHURCH_WORKER: "Synod Worker",
-    PRESBYTERY_MODERATOR: "Presbytery Moderator",
-    PRESBYTERY_SECRETARY: "Presbytery Secretary",
-    PRESBYTERY_ACCOUNTANT: "Presbytery Accountant",
-    PRESBYTERY_WORKER: "Presbytery Worker",
-    PARISH_PASTOR: "Parish Pastor",
-    PARISH_SECRETARY: "Parish Secretary",
-    PARISH_ACCOUNTANT: "Parish Accountant",
-    PARISH_WORKER: "Parish Worker",
-    COMMUNITY_LEADER: "Community Leader",
-    MEMBER: "Member",
-  };
-  return roleMap[role] || role;
-};
+/** Whether the signed-in person may add users (decided by the API's permission map). */
+export const canCreateUsers = (_role?: string): boolean => authService.can("USERS", "CREATE");
+
+/** Role name in the current language. */
+export const getRoleDisplayName = (role: string): string => tEnum("role", role);

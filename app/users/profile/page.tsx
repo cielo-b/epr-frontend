@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
+import { fmtDate, t, tEnum } from "@/lib/i18n";
+import { apiError } from "@/lib/forms";
 import { authService, User } from "@/lib/auth";
 import { useToast } from "@/components/ToastProvider";
 import { AppShell } from "@/components/AppShell";
@@ -33,10 +35,10 @@ export default function ProfilePage() {
 
   const loadProfile = async (id: string) => {
     try {
-      const res = await api.get(`/users/${id}`);
+      const res = await api.get("/users/me");
       setProfile(res.data);
     } catch (error) {
-      addToast("Failed to load profile", "error");
+      addToast(apiError(error), "error");
       router.push("/dashboard");
     } finally {
       setLoading(false);
@@ -63,24 +65,24 @@ export default function ProfilePage() {
       });
       setProfile(res.data);
       authService.setUser(res.data);
-      addToast("Profile image updated successfully");
+      addToast(t("profile.photoUpdated"));
     } catch (error) {
-      addToast("Failed to upload profile image", "error");
+      addToast(t("profile.thePhotoCouldNotBeUploaded"), "error");
     }
   };
 
   if (loading || !user || !profile) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        Loading...
+        {t("common.loading")}
       </div>
     );
   }
 
   return (
     <AppShell
-      title="My Profile"
-      subtitle="View your account details"
+      title={t("profile.myProfile")}
+      subtitle={t("profile.yourAccountDetails")}
       userName={`${profile.firstName} ${profile.lastName}`}
       userRole={profile.role}
       avatarUrl={profile.avatarUrl}
@@ -88,14 +90,14 @@ export default function ProfilePage() {
       <main className="max-w-3xl mx-auto space-y-6 pb-12">
         <div className="flex justify-between items-center">
           <Link href="/dashboard" className="text-brand-green-600 hover:text-brand-green-800 text-sm">
-            ← Back to Dashboard
+            {t("profile.backToTheDashboard")}
           </Link>
           <div className="flex gap-2">
             <Link href="/users/update-info" className="btn btn-primary btn-sm">
-              Edit Info
+              {t("profile.editMyDetails")}
             </Link>
             <Link href="/users/change-password" className="btn btn-secondary btn-sm">
-              Change Password
+              {t("common.changePassword")}
             </Link>
           </div>
         </div>
@@ -107,7 +109,7 @@ export default function ProfilePage() {
               {profile.avatarUrl ? (
                 <img
                   src={getAttachmentUrl(profile.avatarUrl)}
-                  alt="Profile"
+                  alt={t("profile.profile")}
                   className="w-32 h-32 rounded-2xl object-cover border-4 border-white shadow-lg bg-gray-100"
                 />
               ) : (
@@ -134,38 +136,38 @@ export default function ProfilePage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               <div className="space-y-6">
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">Full Name</h3>
+                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">{t("profile.fullName")}</h3>
                   <p className="mt-1 text-xl font-bold text-gray-900">{profile.firstName} {profile.lastName}</p>
                 </div>
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">Email Address</h3>
+                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">{t("profile.emailAddress")}</h3>
                   <p className="mt-1 text-lg text-gray-800">{profile.email}</p>
                 </div>
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">Account Role</h3>
+                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">{t("profile.role")}</h3>
                   <div className="mt-2 inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-brand-green-100 text-brand-green-800">
-                    {profile.role}
+                    {tEnum("role", profile.role)}
                   </div>
                 </div>
               </div>
 
               <div className="space-y-6">
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">Account Status</h3>
+                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">{t("profile.accountStatus")}</h3>
                   <div className={`mt-2 inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${profile.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                    {profile.isActive ? "Active" : "Inactive"}
+                    {profile.isActive ? t("common.active") : t("common.inactive")}
                   </div>
                 </div>
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">Account History</h3>
+                  <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">{t("profile.history")}</h3>
                   <div className="mt-2 space-y-2 text-sm text-gray-600">
                     <div className="flex justify-between">
-                      <span>Created On:</span>
-                      <span className="font-medium">{profile.createdAt ? new Date(profile.createdAt).toLocaleDateString() : "—"}</span>
+                      <span>{t("profile.createdOn")}</span>
+                      <span className="font-medium">{profile.createdAt ? fmtDate(profile.createdAt) : "—"}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Last Updated:</span>
-                      <span className="font-medium">{profile.updatedAt ? new Date(profile.updatedAt).toLocaleDateString() : "—"}</span>
+                      <span>{t("profile.lastChanged")}</span>
+                      <span className="font-medium">{profile.updatedAt ? fmtDate(profile.updatedAt) : "—"}</span>
                     </div>
                   </div>
                 </div>

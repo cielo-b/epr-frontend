@@ -1,4 +1,6 @@
 "use client";
+import { t, tEnum } from "@/lib/i18n";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -6,98 +8,104 @@ import React, { useState, useEffect } from "react";
 import { authService } from "@/lib/auth";
 import { NotificationBell } from "./NotificationBell";
 import { NotificationPermissionBanner, NotificationToggle } from "./NotificationPermission";
-import { Menu, X, ChevronRight, LogOut, User as UserIcon, Settings, Shield, LayoutDashboard, Users, Heart, DollarSign, Calendar, Award, MessageSquare, FileBarChart } from "lucide-react";
+import { Menu, X, ChevronRight, LogOut, User as UserIcon, Settings, Shield, LayoutDashboard, Users, Heart, DollarSign, Calendar, Award, MessageSquare } from "lucide-react";
 
 type NavItem = {
   label: string;
   href: string;
   icon: React.ReactNode;
   roles?: string[];
+  /** [resource, action] the user needs (from GET /permissions/me). */
+  perm?: [string, string];
 };
 
 const navItems: NavItem[] = [
   {
-    label: "EPR Dashboard",
+    label: "common.dashboard", // translation key
     href: "/epr-dashboard",
     icon: <LayoutDashboard className="w-5 h-5" />
   },
   {
-    label: "Admin Dashboard",
+    label: "shell.systemAdministration", // translation key
     href: "/admin/dashboard",
     roles: ['SUPERADMIN'],
     icon: <Shield className="w-5 h-5" />
   },
   {
-    label: "Presbyteries",
+    label: "common.presbyteries", // translation key
     href: "/presbyteries",
+    perm: ["PRESBYTERIES", "VIEW"],
     icon: <LayoutDashboard className="w-5 h-5" />
   },
   {
-    label: "Parishes",
+    label: "common.parishes", // translation key
     href: "/parishes",
+    perm: ["PARISHES", "VIEW"],
     icon: <Settings className="w-5 h-5" />
   },
   {
-    label: "Communities",
+    label: "common.communities", // translation key
     href: "/communities",
+    perm: ["COMMUNITIES", "VIEW"],
     icon: <Users className="w-5 h-5" />
   },
   {
-    label: "Members",
+    label: "common.members", // translation key
     href: "/members",
+    perm: ["MEMBERS", "VIEW"],
     icon: <Users className="w-5 h-5" />
   },
   {
-    label: "Contributions",
+    label: "common.offeringsAndContributions", // translation key
     href: "/contributions",
+    perm: ["CONTRIBUTIONS", "VIEW"],
     icon: <Heart className="w-5 h-5" />
   },
   {
-    label: "Expenses",
+    label: "common.expenses", // translation key
     href: "/expenses",
+    perm: ["EXPENSES", "VIEW"],
     icon: <DollarSign className="w-5 h-5" />
   },
   {
-    label: "Events",
+    label: "common.events", // translation key
     href: "/events",
+    perm: ["EVENTS", "VIEW"],
     icon: <Calendar className="w-5 h-5" />
   },
   {
-    label: "Clergy",
+    label: "common.clergy", // translation key
     href: "/clergy",
+    perm: ["CLERGY", "VIEW"],
     icon: <UserIcon className="w-5 h-5" />
   },
   {
-    label: "Sacraments",
+    label: "common.sacraments", // translation key
     href: "/sacraments",
+    perm: ["SACRAMENTS", "VIEW"],
     icon: <Award className="w-5 h-5" />
   },
   {
-    label: "Chat",
+    label: "shell.messages", // translation key
     href: "/chat",
     icon: <MessageSquare className="w-5 h-5" />
   },
   {
-    label: "Reports",
-    href: "/reports",
-    icon: <FileBarChart className="w-5 h-5" />
-  },
-  {
-    label: "Users",
+    label: "common.users", // translation key
     href: "/users",
-    roles: ['SUPERADMIN', 'CHURCH_PRESIDENT', 'CHURCH_SECRETARY'],
+    perm: ["USERS", "VIEW"],
     icon: <UserIcon className="w-5 h-5" />
   },
   {
-    label: "Audit Vault",
+    label: "shell.activityLog", // translation key
     href: "/admin/audit-logs",
-    roles: ['SUPERADMIN', 'SYNOD_ADMIN'],
+    perm: ["AUDIT_LOGS", "VIEW"],
     icon: <Shield className="w-5 h-5" />
   },
   {
-    label: "Settings",
+    label: "common.settings", // translation key
     href: "/settings",
-    roles: ['SUPERADMIN', 'CHURCH_PRESIDENT', 'SYNOD_ADMIN'],
+    perm: ["SETTINGS", "UPDATE"],
     icon: <Settings className="w-5 h-5" />
   },
 ];
@@ -130,11 +138,13 @@ export function AppShell({
     const currentUser = authService.getUser();
     if (currentUser) {
       setUser(currentUser);
+      // Sessions from before permissions were cached: fetch them once.
+      if (!authService.getPermissions()) authService.loadPermissions().then(() => setUser({ ...currentUser }));
     }
   }, []);
 
   const userName = initialUserName || (user ? `${user.firstName} ${user.lastName}` : "User");
-  const userRole = initialUserRole || user?.role || "Member";
+  const userRole = initialUserRole || user?.role || "MEMBER";
   const avatarUrl = initialAvatarUrl || user?.avatarUrl;
 
   const getAttachmentUrl = (path: string | undefined) => {
@@ -187,8 +197,8 @@ export function AppShell({
               <Shield className="w-6 h-6 text-white" />
             </div>
             <div>
-              <div className="text-[10px] text-gray-400 font-black uppercase tracking-[0.2em]">EPR System</div>
-              <div className="text-sm font-black text-gray-900 tracking-tight">MANAGEMENT</div>
+              <div className="text-[10px] text-gray-400 font-black uppercase tracking-[0.2em]">{t("shell.eprManagementSystem")}</div>
+              <div className="text-sm font-black text-gray-900 tracking-tight">{t("shell.managementTag")}</div>
             </div>
           </div>
           <button
@@ -202,7 +212,7 @@ export function AppShell({
         <nav className="flex-1 py-6 overflow-y-auto px-4 custom-scrollbar">
           <div className="space-y-1">
             {navItems
-              .filter(item => !item.roles || (userRole && item.roles.includes(userRole)))
+              .filter(item => (!item.roles || (userRole && item.roles.includes(userRole))) && (!item.perm || authService.can(item.perm[0], item.perm[1])))
               .map((item) => {
                 const active = pathname === item.href || pathname?.startsWith(`${item.href}/`);
 
@@ -219,7 +229,7 @@ export function AppShell({
                       <span className={`${active ? "text-white" : "text-gray-400 group-hover:text-[#0f5132]"} transition-colors`}>
                         {item.icon}
                       </span>
-                      {item.label}
+                      {t(item.label)}
                     </div>
                     {active && <ChevronRight className="w-4 h-4 text-white/50" />}
                   </Link>
@@ -241,7 +251,7 @@ export function AppShell({
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-xs font-black text-gray-900 truncate">{userName}</p>
-              <p className="text-[10px] font-bold text-gray-400 uppercase truncate">{userRole}</p>
+              <p className="text-[10px] font-bold text-gray-400 uppercase truncate">{tEnum("role", userRole)}</p>
             </div>
             <button
               onClick={handleLogout}
@@ -274,6 +284,7 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-4 relative" ref={menuRef}>
+            <LanguageSwitcher className="hidden sm:flex" />
             <NotificationBell />
             <div className="h-8 w-px bg-gray-100 mx-2 hidden sm:block" />
 
@@ -296,7 +307,7 @@ export function AppShell({
               <div className="absolute right-0 top-16 w-64 bg-white border border-gray-100 rounded-[2rem] shadow-2xl py-4 z-40 animate-in fade-in zoom-in-95 duration-200 origin-top-right ring-4 ring-gray-900/5">
                 <div className="px-6 py-4 border-b border-gray-50">
                   <p className="text-sm font-black text-gray-900">{userName}</p>
-                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{userRole}</p>
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{tEnum("role", userRole)}</p>
                 </div>
 
                 <div className="p-2">
@@ -306,7 +317,7 @@ export function AppShell({
                     onClick={() => setProfileMenuOpen(false)}
                   >
                     <UserIcon className="w-4 h-4 opacity-50" />
-                    Account Profile
+                    {t("shell.myProfile")}
                   </Link>
                   <Link
                     href="/settings"
@@ -314,8 +325,12 @@ export function AppShell({
                     onClick={() => setProfileMenuOpen(false)}
                   >
                     <Settings className="w-4 h-4 opacity-50" />
-                    System Settings
+                    {t("common.systemSettings")}
                   </Link>
+                </div>
+
+                <div className="px-4 py-2 sm:hidden">
+                  <LanguageSwitcher />
                 </div>
 
                 <div className="px-4 py-2">
@@ -328,7 +343,7 @@ export function AppShell({
                     className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold text-red-600 hover:bg-red-50 transition-all"
                   >
                     <LogOut className="w-4 h-4" />
-                    Sign out
+                    {t("shell.signOut")}
                   </button>
                 </div>
               </div>

@@ -1,9 +1,12 @@
 "use client";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { t } from "@/lib/i18n";
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import api from "@/lib/api";
+import { apiError } from "@/lib/forms";
 import { useToast } from "@/components/ToastProvider";
 
 export default function ForgotPasswordPage() {
@@ -25,11 +28,11 @@ export default function ForgotPasswordPage() {
         try {
             await api.post("/auth/forgot-password", { email });
             setSuccess(true);
-            addToast("Password reset link sent to your email.", "success");
+            addToast(t("forgotPassword.ifTheAddressIsRegisteredA"), "success");
         } catch (err: any) {
             // Even on error we often want to show success to prevent enumeration, but for internal apps error is fine.
             // The backend returns success even if email not found, so this catch handles network errors.
-            const message = err.response?.data?.message || "Something went wrong. Please try again.";
+            const message = apiError(err, t("forgotPassword.somethingWentWrongPleaseTryAgain"));
             addToast(message, "error");
         } finally {
             setLoading(false);
@@ -38,11 +41,14 @@ export default function ForgotPasswordPage() {
 
     return (
         <div className="min-h-screen flex w-full">
+          <div className="fixed top-4 right-4 z-50 bg-white/90 backdrop-blur rounded-xl px-3 py-2 shadow-sm border border-gray-100">
+            <LanguageSwitcher />
+          </div>
             {/* Visual Side - Image Background */}
             <div className="hidden lg:flex w-1/2 relative bg-brand-green-900">
                 <Image
                     src="/img/auth-bg.png"
-                    alt="EPR Main Church in Rwanda"
+                    alt={t("common.presbyterianChurchInRwanda")}
                     fill
                     className="object-cover"
                     priority
@@ -52,22 +58,22 @@ export default function ForgotPasswordPage() {
                     <div className="h-20 w-20 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/20 mb-4 shadow-2xl">
                         <Image
                             src="/img/logo.png"
-                            alt="EPR Logo"
+                            alt={t("common.eprLogo")}
                             width={56}
                             height={56}
                             className="object-contain drop-shadow-md"
                         />
                     </div>
                     <h1 className="text-5xl font-extrabold font-outfit leading-tight drop-shadow-lg">
-                        Recover Access
+                        {t("forgotPassword.getBackIntoYourAccount")}
                     </h1>
                     <p className="text-lg text-brand-green-50 max-w-xl font-light leading-relaxed drop-shadow-md">
-                        Lost your password? We'll help you get back to managing your church community.
+                        {t("forgotPassword.forgotYourPasswordWeWillSend")}
                     </p>
                     <div className="pt-8 flex gap-3 text-xs font-bold tracking-widest uppercase opacity-60">
-                        <span>Support</span>
+                        <span>{t("forgotPassword.help")}</span>
                         <span>•</span>
-                        <span>Security</span>
+                        <span>{t("common.security")}</span>
                     </div>
                 </div>
             </div>
@@ -79,13 +85,13 @@ export default function ForgotPasswordPage() {
                     {/* Mobile Logo Only */}
                     <div className="lg:hidden text-center mb-10">
                         <div className="inline-block h-20 w-20 bg-brand-green-50 rounded-2xl p-4 mb-4">
-                            <Image src="/img/logo.png" alt="EPR Logo" width={60} height={60} className="w-full h-full object-contain" />
+                            <Image src="/img/logo.png" alt={t("common.eprLogo")} width={60} height={60} className="w-full h-full object-contain" />
                         </div>
                     </div>
 
                     <div className="space-y-3">
-                        <h2 className="text-4xl font-extrabold text-gray-900 font-outfit">Forgot Password?</h2>
-                        <p className="text-gray-500">Enter your email address to receive a password reset link.</p>
+                        <h2 className="text-4xl font-extrabold text-gray-900 font-outfit">{t("forgotPassword.forgotYourPassword")}</h2>
+                        <p className="text-gray-500">{t("forgotPassword.enterYourEmailAddressAndWe")}</p>
                     </div>
 
                     {!success ? (
@@ -93,7 +99,7 @@ export default function ForgotPasswordPage() {
                             <div className="space-y-5">
                                 <div className="space-y-2">
                                     <label htmlFor="email" className="text-sm font-semibold text-gray-700">
-                                        Email address
+                                        {t("common.emailAddress")}
                                     </label>
                                     <input
                                         id="email"
@@ -102,7 +108,7 @@ export default function ForgotPasswordPage() {
                                         autoComplete="email"
                                         required
                                         className="input-premium h-14 text-base"
-                                        placeholder="name@epr.rw"
+                                        placeholder={t("common.nameEprRw")}
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
                                     />
@@ -117,16 +123,16 @@ export default function ForgotPasswordPage() {
                                                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle>
                                                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                                             </svg>
-                                            SENDING LINK...
+                                            {t("forgotPassword.sending")}
                                         </span>
-                                    ) : "SEND RESET LINK"}
+                                    ) : t("forgotPassword.sendTheLink")}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => router.push("/login")}
                                     className="btn-ghost w-full h-12 text-sm"
                                 >
-                                    Back to Login
+                                    {t("forgotPassword.backToSignIn")}
                                 </button>
                             </div>
                         </form>
@@ -138,29 +144,29 @@ export default function ForgotPasswordPage() {
                                 </svg>
                             </div>
                             <div>
-                                <h3 className="text-xl font-bold text-gray-900 mb-2">Check your email</h3>
+                                <h3 className="text-xl font-bold text-gray-900 mb-2">{t("forgotPassword.checkYourEmail")}</h3>
                                 <p className="text-gray-600 text-sm">
-                                    We've sent a password reset link to <strong>{email}</strong>.
+                                    {t("forgotPassword.ifAnAccountExistsForWe", { 0: email })}
                                 </p>
                             </div>
                             <button
                                 onClick={() => router.push("/login")}
                                 className="btn-epr w-full"
                             >
-                                Return to Login
+                                {t("common.backToSignIn")}
                             </button>
                             <button
                                 onClick={() => setSuccess(false)}
                                 className="text-xs text-gray-500 hover:text-gray-700 underline"
                             >
-                                Click here if you need to resend
+                                {t("forgotPassword.sendTheLinkAgain")}
                             </button>
                         </div>
                     )}
 
                     <div className="pt-8 border-t border-gray-100 text-center">
                         <p className="text-[10px] text-gray-400 font-bold tracking-widest uppercase">
-                            © {new Date().getFullYear()} Eglise Presbyterienne au Rwanda
+                            © {new Date().getFullYear()} {t("common.glisePresbytRienneAuRwanda")}
                         </p>
                     </div>
                 </div>

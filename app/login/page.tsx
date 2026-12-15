@@ -1,4 +1,8 @@
 "use client";
+import { t, useI18n } from "@/lib/i18n";
+import api from "@/lib/api";
+import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { apiError } from "@/lib/forms";
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,6 +13,7 @@ import { useToast } from "@/components/ToastProvider";
 export default function LoginPage() {
   const router = useRouter();
   const { addToast } = useToast();
+  const { lang, setLang } = useI18n();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -26,13 +31,17 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await authService.login(email, password);
-      addToast("Logged in successfully.", "success");
+      const res = await authService.login(email, password);
+      // Use the language saved on the account; if there is none yet, save the one chosen here.
+      const saved = res.user?.preferredLanguage;
+      if (saved) setLang(saved);
+      else api.patch("/users/me", { preferredLanguage: lang }).catch(() => undefined);
+      addToast(t("login.youAreSignedIn"), "success");
       router.push("/dashboard");
     } catch (err: any) {
-      const message = err.response?.data?.message || "Login failed. Please check your credentials.";
+      const message = apiError(err, t("login.signInFailedCheckYourEmail"));
       addToast(message, "error");
-      setError(Array.isArray(message) ? message.join(", ") : message);
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -40,11 +49,14 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex w-full">
+      <div className="fixed top-4 right-4 z-50 bg-white/90 backdrop-blur rounded-xl px-3 py-2 shadow-sm border border-gray-100">
+        <LanguageSwitcher />
+      </div>
       {/* Visual Side - Image Background */}
       <div className="hidden lg:flex w-1/2 relative bg-brand-green-900">
         <Image
           src="/img/auth-bg.png"
-          alt="EPR Main Church in Rwanda"
+          alt={t("common.presbyterianChurchInRwanda")}
           fill
           className="object-cover"
           priority
@@ -54,22 +66,22 @@ export default function LoginPage() {
           <div className="h-20 w-20 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center border border-white/20 mb-4 shadow-2xl">
             <Image
               src="/img/logo.png"
-              alt="EPR Logo"
+              alt={t("common.eprLogo")}
               width={56}
               height={56}
               className="object-contain drop-shadow-md"
             />
           </div>
           <h1 className="text-5xl font-extrabold font-outfit leading-tight drop-shadow-lg">
-            Serving the Community <br /> through Faith.
+            {t("login.servingTheChurch")} <br /> {t("login.inFaith")}
           </h1>
           <p className="text-lg text-brand-green-50 max-w-xl font-light leading-relaxed drop-shadow-md">
-            The official digital platform for the Eglise Presbyterienne au Rwanda. Streamlining church administration, enabling our mission.
+            {t("login.theManagementSystemOfThePresbyterian")}
           </p>
           <div className="pt-8 flex gap-3 text-xs font-bold tracking-widest uppercase opacity-60">
-            <span>Est. 1907</span>
+            <span>{t("login.foundedIn1907")}</span>
             <span>•</span>
-            <span>Kigali, Rwanda</span>
+            <span>{t("login.kigaliRwanda")}</span>
           </div>
         </div>
       </div>
@@ -81,21 +93,21 @@ export default function LoginPage() {
           {/* Mobile Logo Only */}
           <div className="lg:hidden text-center mb-10">
             <div className="inline-block h-20 w-20 bg-brand-green-50 rounded-2xl p-4 mb-4">
-              <Image src="/img/logo.png" alt="EPR Logo" width={60} height={60} className="w-full h-full object-contain" />
+              <Image src="/img/logo.png" alt={t("common.eprLogo")} width={60} height={60} className="w-full h-full object-contain" />
             </div>
-            <h2 className="text-2xl font-bold text-brand-green-900">EPR Management System</h2>
+            <h2 className="text-2xl font-bold text-brand-green-900">{t("login.eprManagementSystem")}</h2>
           </div>
 
           <div className="space-y-3">
-            <h2 className="text-4xl font-extrabold text-gray-900 font-outfit">Welcome back</h2>
-            <p className="text-gray-500">Please enter your credentials to access your dashboard.</p>
+            <h2 className="text-4xl font-extrabold text-gray-900 font-outfit">{t("login.welcomeBack")}</h2>
+            <p className="text-gray-500">{t("login.signInWithYourEmailAddress")}</p>
           </div>
 
           <form className="space-y-6" onSubmit={handleSubmit}>
             <div className="space-y-5">
               <div className="space-y-2">
                 <label htmlFor="email" className="text-sm font-semibold text-gray-700">
-                  Email address
+                  {t("common.emailAddress")}
                 </label>
                 <input
                   id="email"
@@ -104,7 +116,7 @@ export default function LoginPage() {
                   autoComplete="email"
                   required
                   className="input-premium h-14 text-base"
-                  placeholder="name@epr.rw"
+                  placeholder={t("common.nameEprRw")}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
@@ -112,9 +124,9 @@ export default function LoginPage() {
               <div className="space-y-2">
                 <div className="flex justify-between items-center">
                   <label htmlFor="password" className="text-sm font-semibold text-gray-700">
-                    Password
+                    {t("login.password")}
                   </label>
-                  <a href="#" className="text-xs font-bold text-brand-green-600 hover:text-brand-green-800">Forgot password?</a>
+                  <a href="#" className="text-xs font-bold text-brand-green-600 hover:text-brand-green-800">{t("login.forgotPassword")}</a>
                 </div>
                 <div className="relative">
                   <input
@@ -133,7 +145,7 @@ export default function LoginPage() {
                     onClick={() => setShowPassword((p) => !p)}
                     className="absolute inset-y-0 right-2 px-4 text-xs font-bold tracking-wider text-gray-400 hover:text-brand-green-700 transition-colors uppercase"
                   >
-                    {showPassword ? "Hide" : "Show"}
+                    {showPassword ? t("common.hide") : t("common.show")}
                   </button>
                 </div>
               </div>
@@ -155,24 +167,24 @@ export default function LoginPage() {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                   </svg>
-                  AUTHENTICATING...
+                  {t("login.signingIn")}
                 </span>
-              ) : "SIGN IN TO DASHBOARD"}
+              ) : t("login.signIn")}
             </button>
           </form>
 
           <div className="pt-8 border-t border-gray-100 text-center space-y-2">
             <p className="text-xs text-gray-500 font-medium">
-              Having trouble accessing your account?
+              {t("login.cannotSignIn")}
             </p>
             <a href="mailto:secretariat@epr.rw" className="text-sm font-bold text-brand-green-700 hover:underline">
-              Contact General Secretariat
+              {t("login.contactTheGeneralSecretariat")}
             </a>
           </div>
 
           <div className="text-center pt-10">
             <p className="text-[10px] text-gray-400 font-bold tracking-widest uppercase">
-              © {new Date().getFullYear()} Eglise Presbyterienne au Rwanda
+              © {new Date().getFullYear()} {t("common.glisePresbytRienneAuRwanda")}
             </p>
           </div>
         </div>
