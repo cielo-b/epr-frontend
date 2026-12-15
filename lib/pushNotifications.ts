@@ -29,7 +29,6 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
         const registration = await navigator.serviceWorker.register('/sw.js', {
             scope: '/',
         });
-        console.log('Service Worker registered successfully:', registration);
         return registration;
     } catch (error) {
         console.error('Service Worker registration failed:', error);
@@ -66,7 +65,6 @@ export async function subscribeToPushNotifications(): Promise<boolean> {
         // Request notification permission
         const permission = await requestNotificationPermission();
         if (permission !== 'granted') {
-            console.log('Notification permission denied');
             return false;
         }
 
@@ -103,7 +101,6 @@ export async function subscribeToPushNotifications(): Promise<boolean> {
             keys: subscriptionJSON.keys,
         });
 
-        console.log('Successfully subscribed to push notifications');
         return true;
     } catch (error) {
         console.error('Error subscribing to push notifications:', error);
@@ -131,7 +128,6 @@ export async function unsubscribeFromPushNotifications(): Promise<boolean> {
                 data: { endpoint: subscriptionJSON.endpoint },
             });
 
-            console.log('Successfully unsubscribed from push notifications');
             return true;
         }
 

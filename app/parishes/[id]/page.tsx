@@ -1,409 +1,270 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useParams } from "next/navigation";
-import { authService, User } from "@/lib/auth";
+import { useParams, useRouter } from "next/navigation";
+import { Pencil, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import api from "@/lib/api";
-import { fmtDate, fmtNum, t } from "@/lib/i18n";
 import { useToast } from "@/components/ToastProvider";
 import {
-    Church,
-    MapPin,
-    Users,
-    Phone,
-    Mail,
-    Building,
-    ArrowLeft,
-    Edit,
-    TrendingUp,
-    BarChart3,
-    UserCheck,
-    Home,
-    Calendar,
-    User as UserIcon
-} from "lucide-react";
+  Badge,
+  ButtonLink,
+  DetailList,
+  EmptyState,
+  Figures,
+  Loading,
+  Pagination,
+  Panel,
+  SearchInput,
+  TBody,
+  THead,
+  Table,
+  TableState,
+  Tabs,
+  Td,
+  Th,
+  Toolbar,
+  Tr,
+  statusTone,
+} from "@/components/ui";
+import api from "@/lib/api";
+import { authService } from "@/lib/auth";
+import { apiError } from "@/lib/forms";
+import { fmtDate, fmtNum, t, tEnum } from "@/lib/i18n";
+import { useCurrentUser } from "@/lib/useCurrentUser";
+import { usePagedList } from "@/lib/usePagedList";
 
 interface Parish {
-    id: string;
-    name: string;
-    code: string;
-    description?: string;
-    presbyteryId: string;
-    location?: string;
-    district?: string;
-    sector?: string;
-    pastorName?: string;
-    pastorEmail?: string;
-    pastorPhone?: string;
-    administratorName?: string;
-    churchAddress?: string;
-    churchPhone?: string;
-    churchEmail?: string;
-    foundedDate?: string;
-    totalCommunities: number;
-    totalMembers: number;
-    isActive: boolean;
-    presbytery?: {
-        id: string;
-        name: string;
-    };
+  id: string;
+  name: string;
+  code: string;
+  description?: string;
+  location?: string;
+  district?: string;
+  sector?: string;
+  pastorName?: string;
+  pastorEmail?: string;
+  pastorPhone?: string;
+  administratorName?: string;
+  churchAddress?: string;
+  churchPhone?: string;
+  churchEmail?: string;
+  foundedDate?: string;
+  presbytery?: { id: string; name: string };
 }
 
-interface Community {
-    id: string;
-    name: string;
-    code: string;
-    location?: string;
-    totalMembers: number;
-    totalFamilies: number;
+interface Stats {
+  totalCommunities: number;
+  totalMembers: number;
+  totalBaptisms: number;
+  totalConfirmations: number;
+  totalMarriages: number;
 }
 
-interface Statistics {
-    totalCommunities: number;
-    totalMembers: number;
-    totalBaptisms: number;
-    totalConfirmations: number;
-    totalMarriages: number;
+interface CommunityRow {
+  id: string;
+  name: string;
+  code: string;
+  leaderName?: string;
+  village?: string;
+  cell?: string;
+  sector?: string;
+  totalMembers: number;
 }
 
-export default function ParishDetailsPage() {
-    const router = useRouter();
-    const params = useParams();
-    const id = params?.id as string;
-    const [user, setUser] = useState<User | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [parish, setParish] = useState<Parish | null>(null);
-    const [communities, setCommunities] = useState<Community[]>([]);
-    const [statistics, setStatistics] = useState<Statistics | null>(null);
-    const { addToast } = useToast();
+interface MemberRow {
+  id: string;
+  firstName: string;
+  lastName: string;
+  membershipNumber: string;
+  phone?: string;
+  status: string;
+  community?: { name: string };
+}
 
-    useEffect(() => {
-        const currentUser = authService.getUser();
-        if (!currentUser) {
-            router.push("/login");
-            return;
-        }
-        setUser(currentUser);
-        loadData();
-    }, [id, router]);
+const or = (v?: string) => v || <span className="text-ink-3">{t("detail.notSet")}</span>;
 
-    const loadData = async () => {
-        setLoading(true);
-        try {
-            const [parishRes, statisticsRes] = await Promise.all([
-                api.get(`/parishes/${id}`),
-                api.get(`/parishes/${id}/statistics`),
-            ]);
-            setParish(parishRes.data);
-            setStatistics(statisticsRes.data);
+export default function ParishPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const user = useCurrentUser();
+  const { addToast } = useToast();
+  const [parish, setParish] = useState<Parish | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [tab, setTab] = useState<"communities" | "members">("communities");
+  const communities = usePagedList<CommunityRow>("/communities", { enabled: !!parish && tab === "communities", filters: { parishId: id } });
+  const members = usePagedList<MemberRow>("/members", {
+    enabled: !!parish && tab === "members" && authService.can("MEMBERS", "VIEW"),
+    filters: { parishId: id },
+  });
 
-            // Load communities for this parish
-            const communitiesRes = await api.get(`/communities?parishId=${id}`);
-            setCommunities(communitiesRes.data);
-        } catch (error: any) {
-            console.error("Failed to load parish details:", error);
-            if (error.response?.status === 404) {
-                addToast(t("parishPage.thisParishDoesNotExist"), "error");
-                router.push("/parishes");
-            } else {
-                addToast(t("parishPage.theParishCouldNotBeLoaded"), "error");
-            }
-        } finally {
-            setLoading(false);
-        }
-    };
+  useEffect(() => {
+    if (!user || !id) return;
+    Promise.all([api.get(`/parishes/${id}`), api.get(`/parishes/${id}/statistics`)])
+      .then(([p, s]) => {
+        setParish(p.data);
+        setStats(s.data);
+      })
+      .catch((err) => {
+        addToast(err?.response?.status === 404 ? t("detail.notFound") : apiError(err), "error");
+        router.push("/parishes");
+      });
+  }, [user, id, router, addToast]);
 
-    const handleLogout = () => {
-        authService.logout();
-        router.push("/login");
-    };
+  if (!user) return null;
 
-    if (!user) return null;
+  const crumbs = [
+    ...(parish?.presbytery ? [{ label: parish.presbytery.name, href: `/presbyteries/${parish.presbytery.id}` }] : []),
+    { label: t("common.parishes"), href: "/parishes" },
+    { label: parish?.name ?? "…" },
+  ];
 
-    return (
-        <AppShell
-            title={parish?.name || t("parishPage.parish")}
-            subtitle={t("common.detailsAndFigures")}
-            userName={`${user.firstName} ${user.lastName}`}
-            userRole={user.role}
-            onLogout={handleLogout}
-        >
-            <div className="max-w-[1600px] mx-auto space-y-6">
-                {/* Back Button */}
-                <button
-                    onClick={() => router.push("/parishes")}
-                    className="flex items-center gap-2 text-gray-600 hover:text-epr-green-600 transition-colors"
-                >
-                    <ArrowLeft className="h-5 w-5" />
-                    <span className="font-medium">{t("parishPage.backToParishes")}</span>
-                </button>
+  return (
+    <AppShell
+      title={parish?.name ?? t("parishPage.parish")}
+      subtitle={parish ? [parish.code, parish.presbytery?.name].filter(Boolean).join(", ") : undefined}
+      breadcrumb={crumbs}
+      actions={
+        parish &&
+        authService.can("PARISHES", "UPDATE") && (
+          <ButtonLink href={`/parishes?edit=${id}`} icon={<Pencil className="h-4 w-4" />}>
+            {t("common.edit3")}
+          </ButtonLink>
+        )
+      }
+    >
+      {!parish ? (
+        <Loading />
+      ) : (
+        <div className="flex flex-col gap-6">
+          {stats && (
+            <Figures
+              items={[
+                { label: t("common.communities"), value: fmtNum(stats.totalCommunities) },
+                { label: t("common.members"), value: fmtNum(stats.totalMembers) },
+                { label: t("parishPage.baptisms"), value: fmtNum(stats.totalBaptisms) },
+                { label: t("parishPage.confirmations"), value: fmtNum(stats.totalConfirmations) },
+                { label: t("parishPage.churchMarriages"), value: fmtNum(stats.totalMarriages) },
+              ]}
+            />
+          )}
 
-                {loading ? (
-                    <div className="text-center py-20">
-                        <div className="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-epr-green-600 border-r-transparent"></div>
-                        <p className="mt-4 text-gray-600">{t("parishPage.loadingTheParish")}</p>
-                    </div>
-                ) : parish ? (
-                    <>
-                        {/* Header Card */}
-                        <div className="bg-gradient-to-r from-epr-green-600 to-epr-green-700 rounded-2xl p-8 text-white shadow-xl">
-                            <div className="flex items-start justify-between">
-                                <div className="flex items-center gap-4">
-                                    <div className="p-4 bg-white/20 rounded-xl backdrop-blur-sm">
-                                        <Church className="h-12 w-12" />
-                                    </div>
-                                    <div>
-                                        <div className="flex items-center gap-3 mb-2">
-                                            <h1 className="text-3xl font-bold">{parish.name}</h1>
-                                            <span className="px-3 py-1 bg-white/20 rounded-lg text-sm font-mono backdrop-blur-sm">
-                                                {parish.code}
-                                            </span>
-                                        </div>
-                                        {parish.location && (
-                                            <p className="flex items-center gap-2 text-epr-green-100">
-                                                <MapPin className="h-4 w-4" />
-                                                {parish.location}
-                                                {parish.district && `, ${parish.district}`}
-                                                {parish.sector && `, ${parish.sector}`}
-                                            </p>
-                                        )}
-                                        {parish.description && (
-                                            <p className="mt-2 text-epr-green-100">{parish.description}</p>
-                                        )}
-                                        {parish.presbytery && (
-                                            <p className="mt-2 text-epr-green-100 text-sm">
-                                                {t("parishPage.presbytery")} <span className="font-semibold">{parish.presbytery.name}</span>
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-                                <button
-                                    onClick={() => router.push(`/parishes?edit=${id}`)}
-                                    className="px-6 py-3 bg-white text-epr-green-600 rounded-xl font-bold hover:bg-epr-green-50 transition-all flex items-center gap-2"
-                                >
-                                    <Edit className="h-5 w-5" />
-                                    {t("common.edit3")}
-                                </button>
-                            </div>
-                        </div>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Panel title={t("parishPage.pastor")}>
+              <DetailList
+                items={[
+                  { label: t("parishPage.pastor"), value: or(parish.pastorName) },
+                  { label: t("field.pastorPhone"), value: or(parish.pastorPhone) },
+                  { label: t("field.pastorEmail"), value: or(parish.pastorEmail) },
+                  { label: t("parishPage.administrator"), value: or(parish.administratorName) },
+                ]}
+              />
+            </Panel>
+            <Panel title={t("parishPage.churchContactDetails")}>
+              <DetailList
+                items={[
+                  { label: t("parishPage.address"), value: or([parish.churchAddress || parish.location, parish.sector, parish.district].filter(Boolean).join(", ")) },
+                  { label: t("parishPage.phone"), value: or(parish.churchPhone) },
+                  { label: t("parishPage.email"), value: or(parish.churchEmail) },
+                  { label: t("parishPage.foundedOn"), value: parish.foundedDate ? fmtDate(parish.foundedDate) : or() },
+                ]}
+              />
+            </Panel>
+          </div>
 
-                        {/* Statistics Grid */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
-                            <div className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow">
-                                <div className="flex items-center justify-between mb-4">
-                                    <div className="p-3 bg-blue-100 rounded-xl">
-                                        <Home className="h-6 w-6 text-blue-600" />
-                                    </div>
-                                    <TrendingUp className="h-5 w-5 text-green-500" />
-                                </div>
-                                <p className="text-3xl font-bold text-gray-900">{statistics?.totalCommunities || parish.totalCommunities}</p>
-                                <p className="text-sm text-gray-600 mt-1">{t("common.communities2")}</p>
-                            </div>
+          {parish.description && (
+            <Panel title={t("parishes.shortHistory")}>
+              <p className="max-w-prose whitespace-pre-line text-base text-ink">{parish.description}</p>
+            </Panel>
+          )}
 
-                            <div className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow">
-                                <div className="flex items-center justify-between mb-4">
-                                    <div className="p-3 bg-purple-100 rounded-xl">
-                                        <Users className="h-6 w-6 text-purple-600" />
-                                    </div>
-                                    <TrendingUp className="h-5 w-5 text-green-500" />
-                                </div>
-                                <p className="text-3xl font-bold text-gray-900">{fmtNum(statistics?.totalMembers || parish.totalMembers)}</p>
-                                <p className="text-sm text-gray-600 mt-1">{t("common.members2")}</p>
-                            </div>
-
-                            <div className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow">
-                                <div className="flex items-center justify-between mb-4">
-                                    <div className="p-3 bg-green-100 rounded-xl">
-                                        <UserCheck className="h-6 w-6 text-green-600" />
-                                    </div>
-                                    <BarChart3 className="h-5 w-5 text-gray-400" />
-                                </div>
-                                <p className="text-3xl font-bold text-gray-900">{statistics?.totalBaptisms || 0}</p>
-                                <p className="text-sm text-gray-600 mt-1">{t("parishPage.baptisms")}</p>
-                            </div>
-
-                            <div className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow">
-                                <div className="flex items-center justify-between mb-4">
-                                    <div className="p-3 bg-orange-100 rounded-xl">
-                                        <UserCheck className="h-6 w-6 text-orange-600" />
-                                    </div>
-                                    <BarChart3 className="h-5 w-5 text-gray-400" />
-                                </div>
-                                <p className="text-3xl font-bold text-gray-900">{statistics?.totalConfirmations || 0}</p>
-                                <p className="text-sm text-gray-600 mt-1">{t("parishPage.confirmations")}</p>
-                            </div>
-
-                            <div className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-lg transition-shadow">
-                                <div className="flex items-center justify-between mb-4">
-                                    <div className="p-3 bg-pink-100 rounded-xl">
-                                        <UserCheck className="h-6 w-6 text-pink-600" />
-                                    </div>
-                                    <BarChart3 className="h-5 w-5 text-gray-400" />
-                                </div>
-                                <p className="text-3xl font-bold text-gray-900">{statistics?.totalMarriages || 0}</p>
-                                <p className="text-sm text-gray-600 mt-1">{t("parishPage.churchMarriages")}</p>
-                            </div>
-                        </div>
-
-                        {/* Leadership & Contact Information */}
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                            {/* Pastor Information */}
-                            <div className="bg-white border border-gray-200 rounded-xl p-6">
-                                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                                    <UserIcon className="h-5 w-5 text-epr-green-600" />
-                                    {t("parishPage.pastor")}
-                                </h3>
-                                <div className="space-y-4">
-                                    {parish.pastorName ? (
-                                        <>
-                                            <div>
-                                                <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("parishPage.name")}</p>
-                                                <p className="text-gray-900 font-semibold">{parish.pastorName}</p>
-                                            </div>
-                                            {parish.pastorPhone && (
-                                                <div>
-                                                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("parishPage.phone")}</p>
-                                                    <p className="text-gray-900 flex items-center gap-2">
-                                                        <Phone className="h-4 w-4 text-gray-400" />
-                                                        {parish.pastorPhone}
-                                                    </p>
-                                                </div>
-                                            )}
-                                            {parish.pastorEmail && (
-                                                <div>
-                                                    <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("parishPage.email")}</p>
-                                                    <p className="text-gray-900 flex items-center gap-2">
-                                                        <Mail className="h-4 w-4 text-gray-400" />
-                                                        {parish.pastorEmail}
-                                                    </p>
-                                                </div>
-                                            )}
-                                        </>
-                                    ) : (
-                                        <p className="text-gray-500 italic">{t("parishPage.noPastorAssignedYet")}</p>
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Church Contact Info */}
-                            <div className="bg-white border border-gray-200 rounded-xl p-6">
-                                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                                    <Building className="h-5 w-5 text-epr-green-600" />
-                                    {t("parishPage.churchContactDetails")}
-                                </h3>
-                                <div className="space-y-4">
-                                    {parish.churchAddress && (
-                                        <div>
-                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("parishPage.address")}</p>
-                                            <p className="text-gray-900 flex items-center gap-2">
-                                                <MapPin className="h-4 w-4 text-gray-400" />
-                                                {parish.churchAddress}
-                                            </p>
-                                        </div>
-                                    )}
-                                    {parish.churchPhone && (
-                                        <div>
-                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("parishPage.phone2")}</p>
-                                            <p className="text-gray-900 flex items-center gap-2">
-                                                <Phone className="h-4 w-4 text-gray-400" />
-                                                {parish.churchPhone}
-                                            </p>
-                                        </div>
-                                    )}
-                                    {parish.churchEmail && (
-                                        <div>
-                                            <p className="text-xs text-gray-500 uppercase tracking-wider mb-1">{t("parishPage.email2")}</p>
-                                            <p className="text-gray-900 flex items-center gap-2">
-                                                <Mail className="h-4 w-4 text-gray-400" />
-                                                {parish.churchEmail}
-                                            </p>
-                                        </div>
-                                    )}
-                                    {!parish.churchAddress && !parish.churchPhone && !parish.churchEmail && (
-                                        <p className="text-gray-500 italic">{t("parishPage.noContactDetailsYet")}</p>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Additional Information */}
-                        {(parish.administratorName || parish.foundedDate) && (
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                                {parish.administratorName && (
-                                    <div className="bg-white border border-gray-200 rounded-xl p-6">
-                                        <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                                            <UserCheck className="h-5 w-5 text-epr-green-600" />
-                                            {t("parishPage.administrator")}
-                                        </h3>
-                                        <p className="text-gray-900 font-semibold">{parish.administratorName}</p>
-                                    </div>
-                                )}
-                                {parish.foundedDate && (
-                                    <div className="bg-white border border-gray-200 rounded-xl p-6">
-                                        <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                                            <Calendar className="h-5 w-5 text-epr-green-600" />
-                                            {t("parishPage.foundedOn")}
-                                        </h3>
-                                        <p className="text-gray-900 font-semibold">
-                                            {fmtDate(parish.foundedDate)}
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Communities List */}
-                        <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-                            <div className="px-6 py-4 border-b border-gray-200 bg-gray-50">
-                                <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-                                    <Home className="h-5 w-5 text-epr-green-600" />
-                                    {t("parishPage.communities", { 0: communities.length })}
-                                </h3>
-                            </div>
-                            {communities.length > 0 ? (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full">
-                                        <thead>
-                                            <tr className="bg-gray-50 border-b border-gray-200">
-                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.communityName")}</th>
-                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.code")}</th>
-                                                <th className="px-6 py-3 text-left text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.location")}</th>
-                                                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.families")}</th>
-                                                <th className="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">{t("common.members")}</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-gray-200">
-                                            {communities.map((community) => (
-                                                <tr key={community.id} className="hover:bg-gray-50 transition-colors">
-                                                    <td className="px-6 py-4">
-                                                        <p className="font-semibold text-gray-900">{community.name}</p>
-                                                    </td>
-                                                    <td className="px-6 py-4">
-                                                        <span className="text-xs font-mono bg-epr-green-100 text-epr-green-700 px-2 py-1 rounded">{community.code}</span>
-                                                    </td>
-                                                    <td className="px-6 py-4 text-sm text-gray-600">{community.location || "—"}</td>
-                                                    <td className="px-6 py-4 text-center font-semibold text-gray-900">{community.totalFamilies || 0}</td>
-                                                    <td className="px-6 py-4 text-center font-semibold text-epr-green-600">{fmtNum(community.totalMembers)}</td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            ) : (
-                                <div className="px-6 py-12 text-center">
-                                    <Home className="h-12 w-12 text-gray-300 mx-auto mb-3" />
-                                    <p className="text-gray-500">{t("parishPage.noCommunitiesInThisParishYet")}</p>
-                                </div>
-                            )}
-                        </div>
-                    </>
-                ) : (
-                    <div className="text-center py-20">
-                        <p className="text-gray-500">{t("parishPage.thisParishDoesNotExist")}</p>
-                    </div>
-                )}
+          <Panel flush>
+            <div className="px-5 pt-3">
+              <Tabs
+                value={tab}
+                onChange={setTab}
+                items={[
+                  { value: "communities", label: t("common.communities"), count: stats?.totalCommunities },
+                  ...(authService.can("MEMBERS", "VIEW") ? [{ value: "members" as const, label: t("common.members"), count: stats?.totalMembers }] : []),
+                ]}
+              />
             </div>
-        </AppShell>
-    );
+            {tab === "communities" ? (
+              <>
+                <Toolbar>
+                  <SearchInput value={communities.query} onChange={communities.setQuery} placeholder={t("list.searchCommunities")} className="md:w-80" />
+                </Toolbar>
+                <Table label={t("common.communities")}>
+                  <THead>
+                    <Th>{t("common.communityName")}</Th>
+                    <Th>{t("common.leader")}</Th>
+                    <Th>{t("common.location")}</Th>
+                    <Th align="right">{t("common.members")}</Th>
+                  </THead>
+                  <TBody>
+                    {communities.loading && !communities.items.length ? (
+                      <TableState colSpan={4} loading />
+                    ) : !communities.items.length ? (
+                      <TableState
+                        colSpan={4}
+                        empty={communities.query ? t("common.noResults") : <EmptyState icon={<Users />} title={t("parishPage.noCommunitiesInThisParishYet")} />}
+                      />
+                    ) : (
+                      communities.items.map((c) => (
+                        <Tr key={c.id}>
+                          <Td>
+                            <div className="font-medium">{c.name}</div>
+                            <div className="text-sm text-ink-3">{c.code}</div>
+                          </Td>
+                          <Td>{c.leaderName || <span className="text-ink-3">—</span>}</Td>
+                          <Td className="text-ink-2">{[c.village, c.cell, c.sector].filter(Boolean).join(", ") || "—"}</Td>
+                          <Td align="right">{fmtNum(c.totalMembers)}</Td>
+                        </Tr>
+                      ))
+                    )}
+                  </TBody>
+                </Table>
+                <Pagination {...communities.pager} />
+              </>
+            ) : (
+              <>
+                <Toolbar>
+                  <SearchInput value={members.query} onChange={members.setQuery} placeholder={t("list.searchMembers")} className="md:w-80" />
+                </Toolbar>
+                <Table label={t("detail.members")}>
+                  <THead>
+                    <Th>{t("members.member")}</Th>
+                    <Th>{t("common.community")}</Th>
+                    <Th>{t("field.phone")}</Th>
+                    <Th>{t("common.status")}</Th>
+                  </THead>
+                  <TBody>
+                    {members.loading && !members.items.length ? (
+                      <TableState colSpan={4} loading />
+                    ) : !members.items.length ? (
+                      <TableState colSpan={4} empty={members.query ? t("common.noResults") : t("list.noMembers")} />
+                    ) : (
+                      members.items.map((m) => (
+                        <Tr key={m.id}>
+                          <Td>
+                            <div className="font-medium">{m.firstName} {m.lastName}</div>
+                            <div className="text-sm text-ink-3">{m.membershipNumber}</div>
+                          </Td>
+                          <Td className="text-ink-2">{m.community?.name ?? t("members.noCommunity")}</Td>
+                          <Td>{m.phone || <span className="text-ink-3">—</span>}</Td>
+                          <Td>
+                            <Badge tone={statusTone(m.status)}>{tEnum("memberStatus", m.status)}</Badge>
+                          </Td>
+                        </Tr>
+                      ))
+                    )}
+                  </TBody>
+                </Table>
+                <Pagination {...members.pager} />
+              </>
+            )}
+          </Panel>
+        </div>
+      )}
+    </AppShell>
+  );
 }

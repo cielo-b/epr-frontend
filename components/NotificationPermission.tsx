@@ -5,7 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { Bell, BellOff, X } from 'lucide-react';
 import { subscribeToPushNotifications, unsubscribeFromPushNotifications, isPushNotificationSubscribed, getNotificationPermission } from '@/lib/pushNotifications';
 import { useToast } from './ToastProvider';
-import api from '@/lib/api';
+import { Button, IconButton } from './ui';
 
 export function NotificationPermissionBanner() {
     const [showBanner, setShowBanner] = useState(false);
@@ -56,37 +56,20 @@ export function NotificationPermissionBanner() {
     }
 
     return (
-        <div className="fixed bottom-4 right-4 max-w-md bg-white rounded-xl shadow-2xl border border-gray-200 p-4 z-50 animate-in slide-in-from-bottom-5">
+        <div role="dialog" aria-labelledby="push-title" className="fixed bottom-4 right-4 z-50 w-[calc(100%-2rem)] max-w-sm rounded-panel border border-line bg-surface p-4 shadow-pop">
             <div className="flex items-start gap-3">
-                <div className="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
-                    <Bell className="h-5 w-5 text-blue-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                    <h3 className="font-semibold text-gray-900 mb-1">{t("push.turnOnNotifications")}</h3>
-                    <p className="text-sm text-gray-600 mb-3">
-                        {t("push.beToldStraightAwayAboutNew")}
-                    </p>
-                    <div className="flex gap-2">
-                        <button
-                            onClick={handleEnableNotifications}
-                            className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
-                        >
-                            {t("push.turnOn")}
-                        </button>
-                        <button
-                            onClick={handleDismiss}
-                            className="px-4 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-200 transition-colors"
-                        >
-                            {t("push.notNow")}
-                        </button>
+                <Bell className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden />
+                <div className="min-w-0 flex-1">
+                    <h3 id="push-title" className="font-medium text-ink">{t("push.turnOnNotifications")}</h3>
+                    <p className="mt-1 text-sm text-ink-2">{t("push.beToldStraightAwayAboutNew")}</p>
+                    <div className="mt-3 flex gap-2">
+                        <Button size="sm" onClick={handleEnableNotifications}>{t("push.turnOn")}</Button>
+                        <Button size="sm" variant="ghost" onClick={handleDismiss}>{t("push.notNow")}</Button>
                     </div>
                 </div>
-                <button
-                    onClick={handleDismiss}
-                    className="text-gray-400 hover:text-gray-600 transition-colors"
-                >
-                    <X className="h-5 w-5" />
-                </button>
+                <IconButton label={t("common.close")} size="sm" onClick={handleDismiss} className="-mr-2 -mt-2">
+                    <X className="h-4 w-4" />
+                </IconButton>
             </div>
         </div>
     );
@@ -141,46 +124,24 @@ export function NotificationToggle() {
         return null;
     }
 
-    const handleTestPush = async () => {
-        try {
-            await api.post('/notifications/push/test');
-            addToast(t("push.aTestNotificationIsOnIts"), 'info');
-        } catch (err) {
-            addToast(t("push.theTestNotificationCouldNotBe"), 'error');
-        }
-    };
-
-    return (
-        <div className="flex gap-2">
-            <button
-                onClick={handleToggle}
+        return (
+        <label
+            className="flex cursor-pointer items-center justify-between gap-3 py-1 text-base text-ink"
+            title={permission === 'denied' ? t("push.notificationsAreBlockedAllowThemIn") : undefined}
+        >
+            <span className="flex items-center gap-3">
+                {isSubscribed ? <Bell className="h-4 w-4 text-ink-2" /> : <BellOff className="h-4 w-4 text-ink-2" />}
+                {isSubscribed ? t("push.notificationsOn") : t("push.notificationsOff")}
+            </span>
+            <input
+                type="checkbox"
+                role="switch"
+                checked={isSubscribed}
                 disabled={isLoading || permission === 'denied'}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${isSubscribed
-                    ? 'bg-blue-100 text-blue-700 hover:bg-blue-200'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                title={permission === 'denied' ? t("push.notificationsAreBlockedAllowThemIn") : ''}
-            >
-                {isSubscribed ? (
-                    <>
-                        <Bell className="h-4 w-4" />
-                        <span>{t("push.notificationsOn")}</span>
-                    </>
-                ) : (
-                    <>
-                        <BellOff className="h-4 w-4" />
-                        <span>{t("push.notificationsOff")}</span>
-                    </>
-                )}
-            </button>
-            {/* {isSubscribed && (
-                <button
-                    onClick={handleTestPush}
-                    className="px-4 py-2 bg-gray-100 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-200 transition-colors"
-                >
-                    Test Push
-                </button>
-            )} */}
-        </div>
+                onChange={handleToggle}
+                className="peer sr-only"
+            />
+            <span aria-hidden className="relative h-5 w-9 shrink-0 rounded-full bg-line transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform peer-checked:bg-brand peer-checked:after:translate-x-4 peer-disabled:opacity-50 peer-focus-visible:ring-2 peer-focus-visible:ring-brand" />
+        </label>
     );
 }

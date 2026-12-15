@@ -1,358 +1,335 @@
 "use client";
-import { t, tEnum } from "@/lib/i18n";
-import LanguageSwitcher from "@/components/LanguageSwitcher";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import React, { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Award,
+  BookUser,
+  Building2,
+  CalendarDays,
+  ChevronRight,
+  Church,
+  Coins,
+  History,
+  LayoutDashboard,
+  LogOut,
+  Map,
+  Menu,
+  MessageSquare,
+  Receipt,
+  Settings,
+  ShieldCheck,
+  UserCog,
+  UserRound,
+  Users,
+  X,
+} from "lucide-react";
+import { t, tEnum } from "@/lib/i18n";
 import { authService } from "@/lib/auth";
 import { NotificationBell } from "./NotificationBell";
 import { NotificationPermissionBanner, NotificationToggle } from "./NotificationPermission";
-import { Menu, X, ChevronRight, LogOut, User as UserIcon, Settings, Shield, LayoutDashboard, Users, Heart, DollarSign, Calendar, Award, MessageSquare } from "lucide-react";
+import LanguageSwitcher from "./LanguageSwitcher";
+import { Avatar, IconButton, cn } from "./ui";
 
 type NavItem = {
+  /** Translation key. */
   label: string;
   href: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   roles?: string[];
   /** [resource, action] the user needs (from GET /permissions/me). */
   perm?: [string, string];
 };
 
-const navItems: NavItem[] = [
+const icon = "h-[18px] w-[18px]";
+
+/** Grouped by what the work is about, not by how the system is built. */
+const NAV: { group?: string; items: NavItem[] }[] = [
   {
-    label: "common.dashboard", // translation key
-    href: "/epr-dashboard",
-    icon: <LayoutDashboard className="w-5 h-5" />
+    items: [
+      { label: "common.dashboard", href: "/epr-dashboard", icon: <LayoutDashboard className={icon} /> },
+      { label: "shell.messages", href: "/chat", icon: <MessageSquare className={icon} /> },
+    ],
   },
   {
-    label: "shell.systemAdministration", // translation key
-    href: "/admin/dashboard",
-    roles: ['SUPERADMIN'],
-    icon: <Shield className="w-5 h-5" />
+    group: "nav.church",
+    items: [
+      { label: "common.presbyteries", href: "/presbyteries", perm: ["PRESBYTERIES", "VIEW"], icon: <Map className={icon} /> },
+      { label: "common.parishes", href: "/parishes", perm: ["PARISHES", "VIEW"], icon: <Church className={icon} /> },
+      { label: "common.communities", href: "/communities", perm: ["COMMUNITIES", "VIEW"], icon: <Building2 className={icon} /> },
+      { label: "common.members", href: "/members", perm: ["MEMBERS", "VIEW"], icon: <Users className={icon} /> },
+      { label: "common.clergy", href: "/clergy", perm: ["CLERGY", "VIEW"], icon: <BookUser className={icon} /> },
+      { label: "common.sacraments", href: "/sacraments", perm: ["SACRAMENTS", "VIEW"], icon: <Award className={icon} /> },
+      { label: "common.events", href: "/events", perm: ["EVENTS", "VIEW"], icon: <CalendarDays className={icon} /> },
+    ],
   },
   {
-    label: "common.presbyteries", // translation key
-    href: "/presbyteries",
-    perm: ["PRESBYTERIES", "VIEW"],
-    icon: <LayoutDashboard className="w-5 h-5" />
+    group: "nav.finance",
+    items: [
+      { label: "common.offeringsAndContributions", href: "/contributions", perm: ["CONTRIBUTIONS", "VIEW"], icon: <Coins className={icon} /> },
+      { label: "common.expenses", href: "/expenses", perm: ["EXPENSES", "VIEW"], icon: <Receipt className={icon} /> },
+    ],
   },
   {
-    label: "common.parishes", // translation key
-    href: "/parishes",
-    perm: ["PARISHES", "VIEW"],
-    icon: <Settings className="w-5 h-5" />
-  },
-  {
-    label: "common.communities", // translation key
-    href: "/communities",
-    perm: ["COMMUNITIES", "VIEW"],
-    icon: <Users className="w-5 h-5" />
-  },
-  {
-    label: "common.members", // translation key
-    href: "/members",
-    perm: ["MEMBERS", "VIEW"],
-    icon: <Users className="w-5 h-5" />
-  },
-  {
-    label: "common.offeringsAndContributions", // translation key
-    href: "/contributions",
-    perm: ["CONTRIBUTIONS", "VIEW"],
-    icon: <Heart className="w-5 h-5" />
-  },
-  {
-    label: "common.expenses", // translation key
-    href: "/expenses",
-    perm: ["EXPENSES", "VIEW"],
-    icon: <DollarSign className="w-5 h-5" />
-  },
-  {
-    label: "common.events", // translation key
-    href: "/events",
-    perm: ["EVENTS", "VIEW"],
-    icon: <Calendar className="w-5 h-5" />
-  },
-  {
-    label: "common.clergy", // translation key
-    href: "/clergy",
-    perm: ["CLERGY", "VIEW"],
-    icon: <UserIcon className="w-5 h-5" />
-  },
-  {
-    label: "common.sacraments", // translation key
-    href: "/sacraments",
-    perm: ["SACRAMENTS", "VIEW"],
-    icon: <Award className="w-5 h-5" />
-  },
-  {
-    label: "shell.messages", // translation key
-    href: "/chat",
-    icon: <MessageSquare className="w-5 h-5" />
-  },
-  {
-    label: "common.users", // translation key
-    href: "/users",
-    perm: ["USERS", "VIEW"],
-    icon: <UserIcon className="w-5 h-5" />
-  },
-  {
-    label: "shell.activityLog", // translation key
-    href: "/admin/audit-logs",
-    perm: ["AUDIT_LOGS", "VIEW"],
-    icon: <Shield className="w-5 h-5" />
-  },
-  {
-    label: "common.settings", // translation key
-    href: "/settings",
-    perm: ["SETTINGS", "UPDATE"],
-    icon: <Settings className="w-5 h-5" />
+    group: "nav.administration",
+    items: [
+      { label: "common.users", href: "/users", perm: ["USERS", "VIEW"], icon: <UserCog className={icon} /> },
+      { label: "shell.activityLog", href: "/admin/audit-logs", perm: ["AUDIT_LOGS", "VIEW"], icon: <History className={icon} /> },
+      { label: "shell.systemAdministration", href: "/admin/dashboard", roles: ["SUPERADMIN"], icon: <ShieldCheck className={icon} /> },
+      { label: "common.settings", href: "/settings", perm: ["SETTINGS", "UPDATE"], icon: <Settings className={icon} /> },
+    ],
   },
 ];
+
+export function attachmentUrl(path?: string | null) {
+  if (!path) return "";
+  if (path.startsWith("http")) return path;
+  const base = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api").replace(/\/api\/?$/, "");
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+export interface Crumb {
+  label: string;
+  href?: string;
+}
 
 export function AppShell({
   title,
   subtitle,
+  actions,
+  breadcrumb,
   userName: initialUserName,
   userRole: initialUserRole,
   avatarUrl: initialAvatarUrl,
   children,
   onLogout,
+  wide,
 }: {
   title: string;
   subtitle?: string;
+  /** Buttons for the page (add, export…), shown beside the title. */
+  actions?: ReactNode;
+  /** Path above the title; defaults to the menu group of the current page. */
+  breadcrumb?: Crumb[];
   userName?: string;
   userRole?: string;
   avatarUrl?: string;
-  children: React.ReactNode;
+  children: ReactNode;
   onLogout?: () => void;
+  /** Use the full width (calendar, chat). */
+  wide?: boolean;
 }) {
-  const pathname = usePathname();
+  const pathname = usePathname() ?? "";
   const router = useRouter();
-  const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
-  const menuRef = React.useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const currentUser = authService.getUser();
-    if (currentUser) {
-      setUser(currentUser);
+    const current = authService.getUser();
+    if (current) {
+      setUser(current);
       // Sessions from before permissions were cached: fetch them once.
-      if (!authService.getPermissions()) authService.loadPermissions().then(() => setUser({ ...currentUser }));
+      if (!authService.getPermissions()) authService.loadPermissions().then(() => setUser({ ...current }));
     }
   }, []);
 
-  const userName = initialUserName || (user ? `${user.firstName} ${user.lastName}` : "User");
+  const userName = initialUserName || (user ? `${user.firstName} ${user.lastName}` : "");
   const userRole = initialUserRole || user?.role || "MEMBER";
   const avatarUrl = initialAvatarUrl || user?.avatarUrl;
 
-  const getAttachmentUrl = (path: string | undefined) => {
-    if (!path) return "";
-    if (path.startsWith('http')) return path;
-    const baseUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api").replace(/\/api\/?$/, '');
-    const cleanPath = path.startsWith('/') ? path : `/${path}`;
-    return `${baseUrl}${cleanPath}`;
-  };
-
-  const handleLogout = React.useCallback(() => {
-    setProfileMenuOpen(false);
+  const logout = useCallback(() => {
+    setMenuOpen(false);
     authService.logout();
     onLogout?.();
     router.push("/login");
   }, [onLogout, router]);
 
-  React.useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setProfileMenuOpen(false);
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+        setSidebarOpen(false);
       }
     };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
   }, []);
 
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, [pathname]);
+  useEffect(() => setSidebarOpen(false), [pathname]);
+
+  const visible = (item: NavItem) =>
+    (!item.roles || item.roles.includes(userRole)) && (!item.perm || authService.can(item.perm[0], item.perm[1]));
+  // The signed-in person's own pages live under /users but are not the user register.
+  const ownPage = pathname.startsWith("/users/profile") || pathname.startsWith("/users/update-info") || pathname.startsWith("/users/change-password");
+  const isActive = (href: string) => !ownPage && (pathname === href || pathname.startsWith(`${href}/`));
+
+  const groups = NAV.map((g) => ({ ...g, items: g.items.filter(visible) })).filter((g) => g.items.length);
+  const currentGroup = NAV.find((g) => g.items.some((i) => isActive(i.href)));
+  const currentItem = currentGroup?.items.find((i) => isActive(i.href));
+  const crumbs: Crumb[] =
+    breadcrumb ??
+    (currentItem && pathname !== currentItem.href
+      ? [{ label: t(currentItem.label), href: currentItem.href }]
+      : currentGroup?.group
+        ? [{ label: t(currentGroup.group) }]
+        : []);
 
   return (
-    <div className="h-screen flex bg-[#f8fafb] text-gray-900 overflow-hidden font-sans">
-      {/* Mobile Sidebar Overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-gray-900/60 backdrop-blur-sm md:hidden animate-in fade-in duration-300"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+    <div className="flex h-screen overflow-hidden bg-paper">
+      {sidebarOpen && <div className="fixed inset-0 z-40 bg-ink/40 md:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />}
 
-      {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-white border-r border-gray-100 flex flex-col shadow-2xl transition-all duration-500 ease-in-out md:translate-x-0 md:static md:shadow-none ${sidebarOpen ? "translate-x-0" : "-translate-x-full"
-          }`}
+        aria-label={t("nav.main")}
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-line bg-surface transition-transform duration-200 md:static md:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "-translate-x-full",
+        )}
       >
-        <div className="h-20 border-b border-gray-50 flex items-center px-8 justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-2xl bg-[#0f5132] flex items-center justify-center shadow-lg shadow-[#0f5132]/20">
-              <Shield className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <div className="text-[10px] text-gray-400 font-black uppercase tracking-[0.2em]">{t("shell.eprManagementSystem")}</div>
-              <div className="text-sm font-black text-gray-900 tracking-tight">{t("shell.managementTag")}</div>
-            </div>
-          </div>
-          <button
-            onClick={() => setSidebarOpen(false)}
-            className="md:hidden p-2 text-gray-400 hover:text-gray-900 hover:bg-gray-50 rounded-xl transition-all"
-          >
-            <X className="w-5 h-5" />
-          </button>
+        <div className="imigongo h-2 shrink-0" aria-hidden />
+        <div className="flex h-16 shrink-0 items-center justify-between gap-2 px-5">
+          <Link href="/epr-dashboard" className="flex min-w-0 items-center gap-3">
+            <Image src="/img/logo.png" alt="" width={36} height={36} className="h-9 w-9 shrink-0 object-contain" />
+            <span className="min-w-0 leading-tight">
+              <span className="block font-serif text-md font-semibold text-ink">EPR</span>
+              <span className="block truncate text-sm text-ink-2">{t("shell.churchName")}</span>
+            </span>
+          </Link>
+          <IconButton label={t("common.close")} size="sm" className="md:hidden" onClick={() => setSidebarOpen(false)}>
+            <X className="h-4 w-4" />
+          </IconButton>
         </div>
 
-        <nav className="flex-1 py-6 overflow-y-auto px-4 custom-scrollbar">
-          <div className="space-y-1">
-            {navItems
-              .filter(item => (!item.roles || (userRole && item.roles.includes(userRole))) && (!item.perm || authService.can(item.perm[0], item.perm[1])))
-              .map((item) => {
-                const active = pathname === item.href || pathname?.startsWith(`${item.href}/`);
-
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`group flex items-center justify-between rounded-2xl px-4 py-3.5 text-sm font-bold transition-all duration-300 ${active
-                      ? "bg-[#0f5132] text-white shadow-xl shadow-[#0f5132]/20"
-                      : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
-                      }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className={`${active ? "text-white" : "text-gray-400 group-hover:text-[#0f5132]"} transition-colors`}>
-                        {item.icon}
-                      </span>
-                      {t(item.label)}
-                    </div>
-                    {active && <ChevronRight className="w-4 h-4 text-white/50" />}
-                  </Link>
-                );
-              })}
-          </div>
+        <nav className="scrollbar-thin flex-1 overflow-y-auto px-3 pb-4">
+          {groups.map((g, gi) => (
+            <div key={gi} className={cn(gi > 0 && "mt-5")}>
+              {g.group && <p className="mb-1 px-3 text-sm text-ink-3">{t(g.group)}</p>}
+              <ul className="flex flex-col gap-0.5">
+                {g.items.map((item) => {
+                  const active = isActive(item.href);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "relative flex items-center gap-3 rounded-control px-3 py-2 text-base transition-colors",
+                          active ? "bg-brand-tint font-medium text-brand" : "text-ink-2 hover:bg-paper hover:text-ink",
+                        )}
+                      >
+                        {active && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-gold" aria-hidden />}
+                        <span className={active ? "text-brand" : "text-ink-3"}>{item.icon}</span>
+                        <span className="truncate">{t(item.label)}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </nav>
 
-        <div className="p-4 border-t border-gray-50">
-          <div className="bg-gray-50 rounded-3xl p-4 flex items-center gap-3">
-            <div className="h-10 w-10 rounded-2xl overflow-hidden bg-white shadow-sm ring-2 ring-white">
-              {avatarUrl ? (
-                <img src={getAttachmentUrl(avatarUrl)} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <div className="h-full w-full flex items-center justify-center font-black text-[#0f5132] bg-[#0f5132]/10 uppercase">
-                  {userName ? userName[0] : "U"}
-                </div>
-              )}
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-black text-gray-900 truncate">{userName}</p>
-              <p className="text-[10px] font-bold text-gray-400 uppercase truncate">{tEnum("role", userRole)}</p>
-            </div>
-            <button
-              onClick={handleLogout}
-              className="p-2 text-gray-400 hover:text-red-600 hover:bg-white rounded-xl transition-all shadow-sm"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+        <div className="flex shrink-0 items-center gap-3 border-t border-line-soft px-4 py-3">
+          <Avatar name={userName} src={attachmentUrl(avatarUrl) || null} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-base font-medium text-ink">{userName}</p>
+            <p className="truncate text-sm text-ink-2">{tEnum("role", userRole)}</p>
           </div>
+          <IconButton label={t("shell.signOut")} size="sm" onClick={logout}>
+            <LogOut className="h-4 w-4" />
+          </IconButton>
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-h-screen w-full relative overflow-hidden">
-        <header className="h-20 bg-white/80 backdrop-blur-xl border-b border-gray-100 px-6 sm:px-10 flex items-center justify-between sticky top-0 z-30">
-          <div className="flex items-center gap-6">
-            <button
-              onClick={() => setSidebarOpen(true)}
-              className="md:hidden p-3 -ml-2 text-gray-400 hover:text-gray-900 hover:bg-gray-100 rounded-2xl transition-all"
-            >
-              <Menu className="w-6 h-6" />
-            </button>
-
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight leading-none">
-                {title}
-              </h1>
-              {subtitle && (
-                <p className="hidden sm:block text-xs font-bold text-gray-400 uppercase tracking-widest mt-1.5">{subtitle}</p>
-              )}
-            </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-line bg-surface px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            <IconButton label={t("nav.open")} className="-ml-2 md:hidden" onClick={() => setSidebarOpen(true)}>
+              <Menu className="h-5 w-5" />
+            </IconButton>
+            {crumbs.length > 0 && (
+              <ol className="flex min-w-0 items-center gap-1.5 text-sm text-ink-2">
+                {crumbs.map((c, i) => (
+                  <li key={i} className="flex min-w-0 items-center gap-1.5">
+                    {i > 0 && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden />}
+                    {c.href ? (
+                      <Link href={c.href} className="truncate hover:text-ink hover:underline">{c.label}</Link>
+                    ) : (
+                      <span className="truncate">{c.label}</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
 
-          <div className="flex items-center gap-4 relative" ref={menuRef}>
-            <LanguageSwitcher className="hidden sm:flex" />
+          <div className="relative flex items-center gap-1" ref={menuRef}>
+            <LanguageSwitcher className="mr-2 hidden sm:flex" />
             <NotificationBell />
-            <div className="h-8 w-px bg-gray-100 mx-2 hidden sm:block" />
-
             <button
-              onClick={() => setProfileMenuOpen((o) => !o)}
-              className="p-1 rounded-2xl hover:bg-gray-50 transition-all border border-transparent hover:border-gray-100"
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label={t("shell.accountMenu")}
+              className="ml-1 rounded-full"
             >
-              <div className="h-10 w-10 rounded-2xl overflow-hidden shadow-sm ring-2 ring-white">
-                {avatarUrl ? (
-                  <img src={getAttachmentUrl(avatarUrl)} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <div className="h-full w-full flex items-center justify-center font-black text-[#0f5132] bg-[#0f5132]/10 uppercase">
-                    {userName ? userName[0] : "U"}
-                  </div>
-                )}
-              </div>
+              <Avatar name={userName} src={attachmentUrl(avatarUrl) || null} size="sm" />
             </button>
 
-            {profileMenuOpen && (
-              <div className="absolute right-0 top-16 w-64 bg-white border border-gray-100 rounded-[2rem] shadow-2xl py-4 z-40 animate-in fade-in zoom-in-95 duration-200 origin-top-right ring-4 ring-gray-900/5">
-                <div className="px-6 py-4 border-b border-gray-50">
-                  <p className="text-sm font-black text-gray-900">{userName}</p>
-                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{tEnum("role", userRole)}</p>
+            {menuOpen && (
+              <div role="menu" className="absolute right-0 top-11 z-40 w-64 rounded-panel border border-line bg-surface py-1 shadow-pop">
+                <div className="border-b border-line-soft px-4 py-3">
+                  <p className="truncate font-medium text-ink">{userName}</p>
+                  <p className="truncate text-sm text-ink-2">{tEnum("role", userRole)}</p>
                 </div>
-
-                <div className="p-2">
-                  <Link
-                    href="/users/profile"
-                    className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold text-gray-600 hover:bg-gray-50 hover:text-[#0f5132] transition-all"
-                    onClick={() => setProfileMenuOpen(false)}
-                  >
-                    <UserIcon className="w-4 h-4 opacity-50" />
-                    {t("shell.myProfile")}
-                  </Link>
-                  <Link
-                    href="/settings"
-                    className="flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold text-gray-600 hover:bg-gray-50 hover:text-[#0f5132] transition-all"
-                    onClick={() => setProfileMenuOpen(false)}
-                  >
-                    <Settings className="w-4 h-4 opacity-50" />
+                <MenuLink href="/users/profile" icon={<UserRound className="h-4 w-4" />} onClick={() => setMenuOpen(false)}>
+                  {t("shell.myProfile")}
+                </MenuLink>
+                {authService.can("SETTINGS", "UPDATE") && (
+                  <MenuLink href="/settings" icon={<Settings className="h-4 w-4" />} onClick={() => setMenuOpen(false)}>
                     {t("common.systemSettings")}
-                  </Link>
-                </div>
-
+                  </MenuLink>
+                )}
                 <div className="px-4 py-2 sm:hidden">
                   <LanguageSwitcher />
                 </div>
-
-                <div className="px-4 py-2">
+                <div className="border-t border-line-soft px-4 py-2">
                   <NotificationToggle />
                 </div>
-
-                <div className="p-2 border-t border-gray-50">
-                  <button
-                    onClick={handleLogout}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-sm font-bold text-red-600 hover:bg-red-50 transition-all"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    {t("shell.signOut")}
-                  </button>
-                </div>
+                <button
+                  role="menuitem"
+                  type="button"
+                  onClick={logout}
+                  className="flex w-full items-center gap-3 border-t border-line-soft px-4 py-2.5 text-left text-base text-bad hover:bg-bad-tint"
+                >
+                  <LogOut className="h-4 w-4" />
+                  {t("shell.signOut")}
+                </button>
               </div>
             )}
           </div>
         </header>
 
-        <main className="flex-1 px-6 sm:px-10 py-10 overflow-y-auto custom-scrollbar">
-          <div className="mx-auto max-w-7xl">
+        <main className="scrollbar-thin flex-1 overflow-y-auto">
+          <div className={cn("mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-8", wide ? "max-w-none" : "max-w-7xl")}>
+            <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div className="min-w-0">
+                <h1 className="font-serif text-xl font-semibold text-ink sm:text-2xl">{title}</h1>
+                {subtitle && <p className="mt-1 max-w-2xl text-base text-ink-2">{subtitle}</p>}
+              </div>
+              {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+            </div>
             {children}
           </div>
         </main>
@@ -360,5 +337,14 @@ export function AppShell({
 
       <NotificationPermissionBanner />
     </div>
+  );
+}
+
+function MenuLink({ href, icon, children, onClick }: { href: string; icon: ReactNode; children: ReactNode; onClick: () => void }) {
+  return (
+    <Link role="menuitem" href={href} onClick={onClick} className="flex items-center gap-3 px-4 py-2.5 text-base text-ink hover:bg-paper">
+      <span className="text-ink-2">{icon}</span>
+      {children}
+    </Link>
   );
 }

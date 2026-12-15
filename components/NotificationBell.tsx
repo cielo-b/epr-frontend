@@ -2,7 +2,8 @@
 import { fmtDate, getLang, t } from "@/lib/i18n";
 
 import { useNotifications } from "@/lib/notifications-context";
-import { Bell } from "lucide-react";
+import { AlertTriangle, Bell, CheckCircle2, Info, XCircle } from "lucide-react";
+import { EmptyState, IconButton, cn } from "./ui";
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
@@ -38,87 +39,63 @@ export function NotificationBell() {
         setIsOpen(false);
     };
 
-    const getNotificationIcon = (type: string) => {
-        switch (type) {
-            case "SUCCESS":
-                return "✅";
-            case "WARNING":
-                return "⚠️";
-            case "ERROR":
-                return "❌";
-            default:
-                return "ℹ️";
-        }
-    };
+    const toneIcon = (type: string) =>
+        type === "SUCCESS" ? <CheckCircle2 className="h-4 w-4 text-brand" /> :
+        type === "WARNING" ? <AlertTriangle className="h-4 w-4 text-warn" /> :
+        type === "ERROR" ? <XCircle className="h-4 w-4 text-bad" /> :
+        <Info className="h-4 w-4 text-ink-2" />;
 
     return (
         <div className="relative" ref={dropdownRef}>
-            <button
-                onClick={() => setIsOpen(!isOpen)}
-                className="relative p-2 text-gray-400 hover:text-gray-500 focus:outline-none transition-colors"
-                aria-label={t("notifications.viewNotifications")}
-            >
-                <Bell className="h-6 w-6" />
+            <IconButton label={t("notifications.viewNotifications")} onClick={() => setIsOpen(!isOpen)} aria-expanded={isOpen} className="relative">
+                <Bell className="h-5 w-5" />
                 {unreadCount > 0 && (
-                    <span className="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-white transform translate-x-1/4 -translate-y-1/4 bg-brand-green-600 rounded-full animate-pulse">
+                    <span className="figures absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-bad px-1 text-xs font-medium text-white">
                         {unreadCount > 9 ? "9+" : unreadCount}
                     </span>
                 )}
-            </button>
+            </IconButton>
 
             {isOpen && (
-                <div className="fixed inset-x-4 top-16 md:absolute md:inset-auto md:right-0 md:mt-2 w-auto md:w-96 rounded-lg shadow-xl bg-white ring-1 ring-black ring-opacity-5 focus:outline-none z-50 max-h-[calc(100vh-5rem)] md:max-h-[32rem] flex flex-col">
-                    <div className="py-3 px-4 flex justify-between items-center border-b border-gray-200 bg-gray-50 rounded-t-lg">
-                        <h3 className="text-sm font-semibold text-gray-900">{t("notifications.notifications")}</h3>
+                <div className="fixed inset-x-4 top-14 z-50 flex max-h-[calc(100vh-5rem)] flex-col rounded-panel border border-line bg-surface shadow-pop md:absolute md:inset-auto md:right-0 md:top-11 md:max-h-[32rem] md:w-96">
+                    <div className="flex items-center justify-between border-b border-line-soft px-4 py-3">
+                        <h3 className="font-medium text-ink">{t("notifications.notifications")}</h3>
                         {unreadCount > 0 && (
-                            <button
-                                onClick={() => markAllAsRead()}
-                                className="text-xs text-brand-green-600 hover:text-brand-green-800 font-medium transition-colors"
-                            >
+                            <button type="button" onClick={() => markAllAsRead()} className="text-sm font-medium text-brand hover:underline">
                                 {t("notifications.markAllAsRead")}
                             </button>
                         )}
                     </div>
-                    <div className="overflow-y-auto flex-1">
+                    <div className="scrollbar-thin flex-1 overflow-y-auto">
                         {notifications.length === 0 ? (
-                            <div className="px-4 py-12 text-center">
-                                <Bell className="mx-auto h-12 w-12 text-gray-300 mb-3" />
-                                <p className="text-sm text-gray-500 font-medium">{t("notifications.noNotificationsYet")}</p>
-                                <p className="text-xs text-gray-400 mt-1">{t("notifications.newUpdatesWillAppearHere")}</p>
-                            </div>
+                            <EmptyState
+                                icon={<Bell />}
+                                title={t("notifications.noNotificationsYet")}
+                                description={t("notifications.newUpdatesWillAppearHere")}
+                            />
                         ) : (
-                            <ul className="divide-y divide-gray-100">
-                                {notifications.map((notification) => (
-                                    <li
-                                        key={notification.id}
-                                        className={`px-4 py-3 hover:bg-gray-50 cursor-pointer transition-colors ${notification.isRead ? "opacity-60" : "bg-brand-green-50"
-                                            }`}
-                                        onClick={() => handleNotificationClick(notification)}
-                                    >
-                                        <div className="flex space-x-3">
-                                            <div className="flex-shrink-0 text-xl">
-                                                {getNotificationIcon(notification.type)}
-                                            </div>
-                                            <div className="flex-1 space-y-1 min-w-0">
-                                                <div className="flex items-start justify-between gap-2">
-                                                    <h3 className="text-sm font-medium text-gray-900 line-clamp-1">
-                                                        {notification.translations?.title?.[getLang()] ?? notification.title}
-                                                    </h3>
-                                                    <p className="text-xs text-gray-500 whitespace-nowrap">
-                                                        {fmtDate(notification.createdAt)}
-                                                    </p>
-                                                </div>
-                                                <p className="text-sm text-gray-600 line-clamp-2 whitespace-pre-line">
-                                                    {notification.translations?.message?.[getLang()] ?? notification.message}
-                                                </p>
-                                                <p className="text-xs text-gray-400">
-                                                    {new Date(notification.createdAt).toTimeString().slice(0, 5)}
-                                                </p>
-                                            </div>
-                                            {!notification.isRead && (
-                                                <span className="flex-shrink-0 inline-block h-2 w-2 rounded-full bg-brand-green-600"></span>
-                                            )}
-                                        </div>
+                            <ul className="divide-y divide-line-soft">
+                                {notifications.map((n) => (
+                                    <li key={n.id}>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleNotificationClick(n)}
+                                            className={cn("flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-paper", !n.isRead && "bg-brand-50")}
+                                        >
+                                            <span className="mt-0.5 shrink-0">{toneIcon(n.type)}</span>
+                                            <span className="min-w-0 flex-1">
+                                                <span className="flex items-start justify-between gap-2">
+                                                    <span className={cn("line-clamp-1 text-base text-ink", !n.isRead && "font-medium")}>
+                                                        {n.translations?.title?.[getLang()] ?? n.title}
+                                                    </span>
+                                                    <span className="whitespace-nowrap text-sm text-ink-3">{fmtDate(n.createdAt)}</span>
+                                                </span>
+                                                <span className="mt-0.5 line-clamp-2 block whitespace-pre-line text-sm text-ink-2">
+                                                    {n.translations?.message?.[getLang()] ?? n.message}
+                                                </span>
+                                            </span>
+                                            {!n.isRead && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-brand" aria-hidden />}
+                                        </button>
                                     </li>
                                 ))}
                             </ul>

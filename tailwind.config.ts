@@ -1,61 +1,72 @@
 import type { Config } from "tailwindcss";
 
-// EPR Brand Colors - Presbyterian Green
-const eprGreen = {
-  50: "#e6f3ec",
-  100: "#cce7d9",
-  200: "#99cfb3",
-  300: "#66b78e",
-  400: "#339f68",
-  500: "#1f7a59",
-  600: "#0f5132", // Primary EPR Brand Color
-  700: "#0c4027",
-  800: "#0a321f",
-  900: "#072418",
-};
-
-// EPR Accent Gold - Spiritual Richness
-const eprGold = {
-  50: "#fefbf3",
-  100: "#fdf6e3",
-  200: "#faedc7",
-  300: "#f7e3a7",
-  400: "#f0d470",
-  500: "#D4AF37", // Primary Gold
-  600: "#b8941f",
-  700: "#947616",
-  800: "#6b5410",
-  900: "#4a380b",
-};
-
-// Status Colors
-const statusRed = {
-  50: "#fdf3f3",
-  100: "#fbe6e6",
-  200: "#f5c8c8",
-  300: "#eea3a3",
-  400: "#e26f6f",
-  500: "#c24141",
-  600: "#9f1f1f",
-  700: "#7f1d1d",
-  800: "#651111",
-  900: "#4b0c0c",
-};
-
+/**
+ * EPR design tokens. See docs/design-system.md.
+ * Use the semantic names (ink, line, brand, warn, bad…) in components; the scales
+ * below exist so charts and rare cases still have a consistent palette.
+ */
 const config: Config = {
   content: [
-    "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
     extend: {
       colors: {
-        primary: eprGreen,
-        "epr-green": eprGreen,
-        "epr-gold": eprGold,
-        "status-red": statusRed,
-        "brand-black": "#0b0c0c",
+        paper: "#F5F6F4",
+        surface: "#FFFFFF",
+        ink: {
+          DEFAULT: "#1A221E",
+          2: "#55615B",
+          3: "#84908A",
+        },
+        line: {
+          DEFAULT: "#DCE1DD",
+          soft: "#ECEFEC",
+        },
+        brand: {
+          DEFAULT: "#0F5132",
+          hover: "#0B3F27",
+          tint: "#E8F1EC",
+          50: "#F1F7F3",
+          100: "#E8F1EC",
+          200: "#C9DFD2",
+          300: "#9CC4AD",
+          400: "#5E9C7A",
+          500: "#2E7552",
+          600: "#0F5132",
+          700: "#0B3F27",
+          800: "#082F1D",
+          900: "#052013",
+        },
+        gold: {
+          DEFAULT: "#B07D1C",
+          tint: "#F7EEDB",
+        },
+        warn: { DEFAULT: "#8A5A00", tint: "#FBF1DC" },
+        bad: { DEFAULT: "#A8271B", hover: "#8C1F15", tint: "#FBEAE8" },
+      },
+      fontFamily: {
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        serif: ["var(--font-serif)", "Georgia", "serif"],
+      },
+      fontSize: {
+        // 12 / 13 / 14 / 16 / 20 / 24 / 30: nothing smaller than 12px.
+        xs: ["0.75rem", { lineHeight: "1rem" }],
+        sm: ["0.8125rem", { lineHeight: "1.25rem" }],
+        base: ["0.875rem", { lineHeight: "1.375rem" }],
+        md: ["1rem", { lineHeight: "1.5rem" }],
+        lg: ["1.25rem", { lineHeight: "1.75rem" }],
+        xl: ["1.5rem", { lineHeight: "2rem" }],
+        "2xl": ["1.875rem", { lineHeight: "2.25rem" }],
+      },
+      borderRadius: {
+        control: "6px",
+        panel: "8px",
+        dialog: "12px",
+      },
+      boxShadow: {
+        pop: "0 12px 32px -8px rgba(16, 32, 24, 0.22), 0 2px 6px rgba(16, 32, 24, 0.08)",
       },
     },
   },

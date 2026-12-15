@@ -1,0 +1,97 @@
+# EPR interface kit
+
+How the EPR screens are built. Every page uses the pieces in `components/ui` (imported from `@/components/ui`) and the shared helpers listed below. A page that needs something new adds it to the kit first and then uses it, so the next page gets it too.
+
+## Principles
+
+- **Records, not decoration.** The church keeps registers: members, gifts, vouchers, certificates. Screens look like well-kept registers: tables with hairline rows, numbers aligned right, quiet colour.
+- **Tables everywhere.** Every list is a paged table (`Table` + `Pagination`). Don't use card grids or a grid/list toggle.
+- **One accent.** EPR green (`brand`) marks the main action and the current place. Gold appears only in the imigongo pattern and in the money chart.
+- **Plain words, sentence case.** No ALL-CAPS labels, no letter-spacing tricks. Write what a button does ("Record payment", not "Submit").
+- **No gradients, no blur, no glow.** Only pop-ups (menus, dialogs, toasts, tooltips) cast a shadow (`shadow-pop`).
+- **Three languages.** Every visible string goes through `t()`. `fr` and `rw` are typed against `en`, so a missing key fails `tsc`.
+
+## Tokens (`tailwind.config.ts`)
+
+| Token | Value | Use |
+|---|---|---|
+| `paper` | `#F5F6F4` | Page background, table hover |
+| `surface` | `#FFFFFF` | Panels, dialogs, inputs |
+| `ink` / `ink-2` / `ink-3` | `#1A221E` / `#55615B` / `#84908A` | Text: main, secondary, faint |
+| `line` / `line-soft` | `#DCE1DD` / `#ECEFEC` | Borders, row dividers |
+| `brand` (+ `hover`, `tint`) | `#0F5132` | Primary buttons, links, current item |
+| `gold` | `#B07D1C` | Imigongo pattern only |
+| `warn`, `bad` (+ `tint`) | | Status only, always with words |
+
+**Type.** IBM Plex Sans for the interface and IBM Plex Serif for page titles and big figures (`font-serif`). The sizes are 12 / 13 / 14 / 16 / 20 / 24 / 30 px (`xs` to `2xl`). Body text is `text-base` (14px), and nothing is smaller than 12px. Use `figures` for tabular numbers.
+
+**Radius.** `rounded-control` (6px) for inputs and buttons, `rounded-panel` (8px) for panels and tables, 12px for dialogs.
+
+## The kit
+
+| Piece | What it is for |
+|---|---|
+| `Button`, `ButtonLink`, `IconButton` | Variants are `primary`, `secondary`, `ghost` and `danger`. An `IconButton` always has a `label`, which becomes its tooltip and accessible name. |
+| `Field`, `FieldRow`, `FieldGroup` | A label, hint and error around one input. `FieldRow` puts 2 or 3 fields side by side, and `FieldGroup` adds a titled section in a long form. |
+| `Input`, `Select`, `Textarea`, `Checkbox`, `SearchInput` | The form controls. |
+| `SearchSelect` | A select you can type into, for lists of more than about 10 items (presbyteries, parishes, roles). |
+| `RecordPicker` | Searches the server as you type (`?q=`), for lists too long to load (members, communities). |
+| `Modal`, `ConfirmDialog` | The only dialogs. Give `Modal` an `onSubmit` to make its body a form. Every delete goes through `ConfirmDialog`. |
+| `Panel`, `Toolbar`, `Figures`, `DetailList`, `EmptyState`, `Notice` | Page surfaces. `Figures` is the row of key numbers at the top of a page. |
+| `Table`, `THead`, `Th`, `TBody`, `Tr`, `Td`, `TableState`, `Pagination` | Lists. `TableState` shows the loading and empty rows. |
+| `Badge`, `statusTone`, `Avatar` | Status words and people. |
+| `Tabs`, `Segmented` | Switching between views of one page. |
+
+### Shared helpers
+
+| Helper | What it is for |
+|---|---|
+| `useCurrentUser()` | The signed-in user. It sends anyone else to `/login`. |
+| `usePagedList(path, { enabled, filters })` | Server paging, search and filters for a table. Spread `list.pager` into `<Pagination>`. |
+| `usePlaces()` with `PlaceFilters` and `PlaceFields` | The presbytery → parish → community cascade, for toolbars and forms. Choosing a presbytery narrows the parishes, and choosing a parish narrows the communities. |
+| `DataTransfer`, `RowActions` | Import and export buttons, and the edit/delete buttons on each row. |
+| `useEditParam()` | Opens the edit form from a `?edit=<id>` link, for example from a detail page. |
+| `MoneyChart`, `CountBars` | The two chart forms. Their colours are checked for colour blindness, and each chart has a table view. |
+
+## A list page
+
+```tsx
+<AppShell title={t("x.title")} subtitle={t("x.subtitle")} actions={<Button icon={<Plus />} onClick={openNew}>{t("x.new")}</Button>}>
+  <Figures items={[…]} />                       {/* optional */}
+  <Panel flush>
+    <Toolbar>
+      <SearchInput value={list.query} onChange={list.setQuery} placeholder={t("list.searchX")} />
+      <PlaceFilters places={places} value={place} onChange={setPlace} />
+    </Toolbar>
+    <Table label={t("x.title")}>
+      <THead>…</THead>
+      <TBody>{/* TableState while loading or empty, then rows with RowActions */}</TBody>
+    </Table>
+    <Pagination {...list.pager} />
+  </Panel>
+  <Modal open={formOpen} onSubmit={save} footer={…}>…</Modal>
+  <ConfirmDialog … />
+</AppShell>
+```
+
+## Codes and numbers
+
+People never type an identifier. The server issues each one, keeps it unique and never changes it afterwards. The update requests don't accept these fields, so a code can't be edited.
+
+| Record | Format | Example |
+|---|---|---|
+| Parish | Initials of the name and a number | `KR001` |
+| Community | Parish code, `-C` and a number | `KR001-C01` |
+| Membership number | Parish code and a number | `KR001-000123` |
+| Clergy number | Year of ordination and a number | `EPR-CL-2019-004` |
+| Receipt | Year and month, then a number | `RCT-202612-00042` |
+| Voucher | Year and month, then a number | `VOU-202612-0007` |
+| Certificate | Type and year, then a number | `EPR-BAP-2026-0001` |
+
+A form shows the code in its description: the existing number when editing, or a note that one will be issued when creating.
+
+## Checks before merging
+
+- `npx tsc --noEmit`: this catches missing translations.
+- Look at the page at 1440×900 and at 375 wide, in English, French and Kinyarwanda.
+- Search for the old styles: `grep -rnE "gray-|uppercase|gradient|blur|btn-epr|input-premium" app components` should find nothing.

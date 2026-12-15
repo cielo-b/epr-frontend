@@ -50,9 +50,7 @@ export const NotificationsProvider = ({ children }: { children: React.ReactNode 
 
     const loadNotifications = async () => {
         try {
-            console.log("📥 Loading historical notifications...");
             const response = await api.get("/notifications");
-            console.log(`✅ Loaded ${response.data.length} notifications from server`);
             setNotifications(response.data);
         } catch (error) {
             console.error("❌ Failed to load notifications", error);
@@ -67,7 +65,6 @@ export const NotificationsProvider = ({ children }: { children: React.ReactNode 
         if (userId !== currentUserIdRef.current) {
             // Cleanup old socket if exists
             if (socket) {
-                console.log("User changed, disconnecting old socket");
                 socket.disconnect();
                 setSocket(null);
                 setNotifications([]);
@@ -78,7 +75,6 @@ export const NotificationsProvider = ({ children }: { children: React.ReactNode 
 
             // Connect new socket if user exists
             if (userId && user) {
-                console.log("Connecting notification socket for user:", user.email);
                 loadNotifications();
 
                 const socketUrl = getSocketUrl(API_URL);
@@ -89,7 +85,6 @@ export const NotificationsProvider = ({ children }: { children: React.ReactNode 
                 });
 
                 newSocket.on("connect", () => {
-                    console.log("✅ Notification socket connected");
                 });
 
                 newSocket.on("connect_error", (err) => {
@@ -97,7 +92,6 @@ export const NotificationsProvider = ({ children }: { children: React.ReactNode 
                 });
 
                 newSocket.on("notification", (notification: Notification) => {
-                    console.log("🔔 New notification received:", notification);
                     setNotifications((prev) => [notification, ...prev]);
                 });
 
@@ -110,7 +104,6 @@ export const NotificationsProvider = ({ children }: { children: React.ReactNode 
     useEffect(() => {
         return () => {
             if (socket) {
-                console.log("Unmounting NotificationsProvider, disconnecting socket");
                 socket.disconnect();
             }
         };

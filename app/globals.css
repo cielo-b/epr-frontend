@@ -1,119 +1,73 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-    /* EPR Primary Brand - Deep Presbyterian Green */
-    --epr-green-base: 156, 100%, 19%;
-    /* #0f5132 */
+/* EPR design system: tokens live in tailwind.config.ts, components in components/ui. */
 
-    /* Neutral Palette */
-    --bg-main: 210, 40%, 98%;
-    --bg-surface: 0, 0%, 100%;
-}
-
-body {
-    color: #1a1a1a;
-    background: hsl(var(--bg-main));
-    font-family: 'Inter', sans-serif;
-    -webkit-font-smoothing: antialiased;
-}
-
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-    font-family: 'Outfit', sans-serif;
-    letter-spacing: -0.025em;
-    font-weight: 700;
-}
-
-@layer components {
-
-    /* Premium Glass Cards */
-    .glass-card {
-        @apply bg-white/70 backdrop-blur-md border border-white shadow-xl;
+@layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
     }
 
-    /* Responsive Containers */
-    .content-container {
-        @apply max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8;
+    body {
+        @apply bg-paper text-ink font-sans text-base antialiased;
+        font-feature-settings: "kern", "liga";
     }
 
-    /* Polished Buttons */
-    .btn-premium {
-        @apply relative inline-flex items-center justify-center px-6 py-2.5 rounded-xl font-bold transition-all duration-300 active:scale-95 disabled:opacity-50 disabled:pointer-events-none overflow-hidden text-sm;
+    h1, h2, h3, h4 {
+        @apply text-ink;
     }
 
-    .btn-epr {
-        @apply btn-premium bg-[#0f5132] text-white shadow-lg shadow-[#0f5132]/20 hover:bg-[#0c4027] hover:shadow-xl;
+    :focus-visible {
+        @apply outline-none ring-2 ring-brand ring-offset-2 ring-offset-paper;
     }
 
-    .btn-outline {
-        @apply btn-premium bg-white border border-gray-200 text-gray-700 hover:border-[#0f5132] hover:text-[#0f5132] hover:bg-gray-50;
+    ::selection {
+        @apply bg-brand-200 text-ink;
     }
 
-    .btn-ghost {
-        @apply btn-premium text-gray-500 hover:bg-gray-100 hover:text-gray-900;
-    }
-
-    /* Form Elements */
-    .input-premium {
-        @apply w-full px-4 py-2.5 bg-white border border-gray-200 rounded-xl outline-none focus:ring-4 focus:ring-[#0f5132]/10 focus:border-[#0f5132] transition-all font-medium text-sm;
-    }
-
-    /* Modern Table Styling */
-    .table-premium {
-        @apply w-full text-left border-separate border-spacing-0;
-    }
-
-    .table-premium th {
-        @apply bg-gray-50/50 backdrop-blur-md px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest border-b border-gray-100 sticky top-0 z-10;
-    }
-
-    .table-premium td {
-        @apply px-6 py-4 text-sm border-b border-gray-50 transition-colors;
-    }
-
-    .table-premium tr:hover td {
-        @apply bg-gray-50/50;
-    }
-
-    /* Badge System */
-    .badge-premium {
-        @apply inline-flex items-center gap-1 px-3 py-1 text-[10px] font-black uppercase tracking-wider rounded-full border;
-    }
-
-    /* Responsive Layout Utilities */
-    .responsive-grid {
-        @apply grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6;
-    }
-
-    /* Loading State - Pulse with branding */
-    .loading-shimmer {
-        @apply animate-pulse bg-gradient-to-r from-gray-100 via-gray-50 to-gray-100 bg-[length:200%_100%];
+    /* Money and counts line up in columns. */
+    .figures {
+        font-variant-numeric: tabular-nums lining-nums;
     }
 }
 
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+@layer utilities {
+    /*
+     * Imigongo band: the zigzag of Rwandan imigongo art, in EPR green and gold.
+     * Used only at the top of the sidebar and on the sign-in page.
+     */
+    .imigongo {
+        background-color: #0F5132;
+        background-image:
+            linear-gradient(135deg, #B07D1C 25%, transparent 25%),
+            linear-gradient(225deg, #B07D1C 25%, transparent 25%),
+            linear-gradient(315deg, #0B3F27 25%, transparent 25%),
+            linear-gradient(45deg, #0B3F27 25%, transparent 25%);
+        background-size: 16px 16px;
+        background-position: 0 0, 0 0, 8px -8px, 8px -8px;
+    }
+
+    .imigongo-lg {
+        background-color: #0F5132;
+        background-image:
+            linear-gradient(135deg, rgba(176, 125, 28, 0.28) 25%, transparent 25%),
+            linear-gradient(225deg, rgba(176, 125, 28, 0.28) 25%, transparent 25%),
+            linear-gradient(315deg, #0B3F27 25%, transparent 25%),
+            linear-gradient(45deg, #0B3F27 25%, transparent 25%);
+        background-size: 72px 72px;
+        background-position: 0 0, 0 0, 36px -36px, 36px -36px;
+    }
+
+    .scrollbar-thin {
+        scrollbar-width: thin;
+        scrollbar-color: #DCE1DD transparent;
+    }
 }
 
-::-webkit-scrollbar-track {
-    @apply bg-transparent;
-}
-
-::-webkit-scrollbar-thumb {
-    @apply bg-gray-200 rounded-full border-2 border-transparent bg-clip-content hover:bg-gray-300 transition-colors;
-}
-
-/* Ensure mobile responsiveness for all tables */
-.table-responsive {
-    @apply overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-sm;
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
 }

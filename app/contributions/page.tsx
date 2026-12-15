@@ -1,484 +1,436 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { authService, User } from "@/lib/auth";
+import { Coins, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import api from "@/lib/api";
-import { clean, apiError } from "@/lib/forms";
-import { enumOptions, tEnum, fmtDate, fmtMoney, fmtNum, t } from "@/lib/i18n";
+import { DataTransfer, RowActions } from "@/components/DataTransfer";
+import { PlaceFields, PlaceFilters } from "@/components/PlaceFields";
 import { useToast } from "@/components/ToastProvider";
-import { ConfirmationModal } from "@/components/ConfirmationModal";
-import { TableSkeleton } from "@/components/Skeleton";
 import {
-    Banknote,
-    Search,
-    Filter,
-    Plus,
-    Edit,
-    Trash2,
-    X,
-    TrendingUp,
-    ArrowUpRight,
-    ArrowDownRight,
-    DollarSign,
-    Calendar,
-    User as UserIcon,
-    CreditCard,
-    FileText,
-    PieChart,
-    Download,
-    Receipt,
-    CheckCircle2,
-    Clock
-} from "lucide-react";
+  Button,
+  ConfirmDialog,
+  EmptyState,
+  Field,
+  FieldGroup,
+  FieldRow,
+  Figures,
+  Input,
+  Modal,
+  Pagination,
+  Panel,
+  RecordPicker,
+  SearchInput,
+  Segmented,
+  Select,
+  TBody,
+  THead,
+  Table,
+  TableState,
+  Td,
+  Textarea,
+  Th,
+  Toolbar,
+  Tr,
+} from "@/components/ui";
+import api from "@/lib/api";
+import { authService } from "@/lib/auth";
+import { apiError, clean } from "@/lib/forms";
+import { enumOptions, fmtDate, fmtMoney, fmtNum, t, tEnum } from "@/lib/i18n";
+import { useCurrentUser } from "@/lib/useCurrentUser";
+import { usePagedList } from "@/lib/usePagedList";
+import { usePlaces } from "@/lib/usePlaces";
 
 interface Contribution {
-    id: string;
-    amount: number;
-    type: string;
-    date: string;
-    memberId?: string;
-    contributorName?: string;
-    parishId: string;
-    purpose?: string;
-    paymentMethod: string;
-    transactionReference?: string;
-    receiptNumber: string;
-    collectorName?: string;
-    member?: { firstName: string; lastName: string };
-    parish?: { name: string };
+  id: string;
+  amount: number | string;
+  currency?: string;
+  type: string;
+  date: string;
+  memberId?: string;
+  contributorName?: string;
+  isAnonymous?: boolean;
+  parishId: string;
+  purpose?: string;
+  notes?: string;
+  paymentMethod: string;
+  transactionReference?: string;
+  receiptNumber: string;
+  member?: { firstName: string; lastName: string };
+  parish?: { name: string };
 }
 
-interface FinancialSummary {
-    totalAmount: number;
-    byType: Record<string, { count: number; amount: number }>;
-    totalCount: number;
+interface Summary {
+  totalAmount: number;
+  totalCount: number;
+  byType: Record<string, { count: number; amount: number }>;
 }
+
+type MemberRow = { id: string; firstName: string; lastName: string; membershipNumber: string; parishId: string; parish?: { name: string } };
+type Giver = "member" | "other" | "anonymous";
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+const EMPTY = {
+  amount: "",
+  type: "offering",
+  date: today(),
+  memberId: "",
+  contributorName: "",
+  parishId: "",
+  purpose: "",
+  notes: "",
+  paymentMethod: "cash",
+  transactionReference: "",
+};
+
+const giverName = (c: Contribution) =>
+  c.member ? `${c.member.firstName} ${c.member.lastName}` : c.contributorName || t("contributions.generalCollection");
 
 export default function ContributionsPage() {
-    const router = useRouter();
-    const [user, setUser] = useState<User | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [contributions, setContributions] = useState<Contribution[]>([]);
-    const [summary, setSummary] = useState<FinancialSummary | null>(null);
-    const [parishes, setParishes] = useState<any[]>([]);
-    const [members, setMembers] = useState<any[]>([]);
+  const user = useCurrentUser();
+  const { addToast } = useToast();
+  const places = usePlaces(!!user);
+  const [place, setPlace] = useState({ presbyteryId: "", parishId: "" });
+  const [type, setType] = useState("");
+  const [range, setRange] = useState({ startDate: "", endDate: "" });
+  const filters = { ...place, type, ...range };
+  const list = usePagedList<Contribution>("/contributions", { enabled: !!user, filters });
+  const [summary, setSummary] = useState<Summary | null>(null);
 
-    const [searchQuery, setSearchQuery] = useState("");
-    const [filterType, setFilterType] = useState("");
-    const [filterParish, setFilterParish] = useState("");
-    const [dateRange, setDateRange] = useState({ start: "", end: "" });
+  const [form, setForm] = useState(EMPTY);
+  const [giver, setGiver] = useState<Giver>("member");
+  const [memberLabel, setMemberLabel] = useState("");
+  const [formPresbytery, setFormPresbytery] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingReceipt, setEditingReceipt] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [toDelete, setToDelete] = useState<Contribution | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
-    const [showModal, setShowModal] = useState(false);
-    const [editingContribution, setEditingContribution] = useState<Contribution | null>(null);
-    const { addToast } = useToast();
-    const [confirmDelete, setConfirmDelete] = useState<{ id: string; isOpen: boolean }>({ id: "", isOpen: false });
-    const [isActionLoading, setIsActionLoading] = useState(false);
+  const key = JSON.stringify(filters);
+  const loadSummary = () => {
+    const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v));
+    api.get("/contributions/summary", { params }).then((r) => setSummary(r.data)).catch(() => setSummary(null));
+  };
+  useEffect(() => {
+    if (user) loadSummary();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, key]);
 
-    const [formData, setFormData] = useState({
-        amount: 0,
-        type: "offering",
-        date: new Date().toISOString().split('T')[0],
-        memberId: "",
-        contributorName: "",
-        parishId: "",
-        purpose: "",
-        paymentMethod: "cash",
-        transactionReference: "",
+  const reload = () => {
+    list.reload();
+    loadSummary();
+  };
+
+  const can = (action: string) => authService.can("CONTRIBUTIONS", action);
+  const set = (k: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const openNew = () => {
+    setEditingId(null);
+    const only = places.parishes.length === 1 ? places.parishes[0].id : "";
+    setForm({ ...EMPTY, date: today(), type: type || "offering", parishId: place.parishId || only });
+    setFormPresbytery(place.presbyteryId || places.presbyteryOf(place.parishId || only));
+    setGiver("member");
+    setMemberLabel("");
+    setFormOpen(true);
+  };
+
+  const openEdit = (c: Contribution) => {
+    setEditingId(c.id);
+    setEditingReceipt(c.receiptNumber);
+    setForm({
+      amount: String(Number(c.amount)),
+      type: c.type,
+      date: c.date.slice(0, 10),
+      memberId: c.memberId ?? "",
+      contributorName: c.contributorName ?? "",
+      parishId: c.parishId,
+      purpose: c.purpose ?? "",
+      notes: c.notes ?? "",
+      paymentMethod: c.paymentMethod,
+      transactionReference: c.transactionReference ?? "",
     });
+    setGiver(c.memberId ? "member" : c.contributorName ? "other" : "anonymous");
+    setMemberLabel(c.member ? `${c.member.firstName} ${c.member.lastName}` : "");
+    setFormPresbytery(places.presbyteryOf(c.parishId));
+    setFormOpen(true);
+  };
 
-    useEffect(() => {
-        const currentUser = authService.getUser();
-        if (!currentUser) {
-            router.push("/login");
-            return;
-        }
-        setUser(currentUser);
-        loadInitialData();
-    }, [router]);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const payload = clean({
+        ...form,
+        amount: Number(form.amount),
+        memberId: giver === "member" ? form.memberId : "",
+        contributorName: giver === "other" ? form.contributorName : "",
+        transactionReference: form.paymentMethod === "cash" ? "" : form.transactionReference,
+      });
+      if (editingId) await api.patch(`/contributions/${editingId}`, payload);
+      else await api.post("/contributions", payload);
+      addToast(editingId ? t("contributions.contributionUpdated") : t("contributions.contributionRecorded"), "success");
+      setFormOpen(false);
+      reload();
+    } catch (err) {
+      addToast(apiError(err), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
 
-    const loadInitialData = async () => {
-        setLoading(true);
-        try {
-            const [contRes, sumRes, parRes, memRes] = await Promise.all([
-                api.get("/contributions"),
-                api.get("/contributions/summary"),
-                api.get("/parishes"),
-                api.get("/members"),
-            ]);
-            setContributions(contRes.data);
-            setSummary(sumRes.data);
-            setParishes(parRes.data);
-            setMembers(memRes.data);
-        } catch (error) {
-            console.error("Load failed:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
+  const remove = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/contributions/${toDelete.id}`);
+      addToast(t("contributions.contributionDeleted"), "success");
+      setToDelete(null);
+      reload();
+    } catch (err) {
+      addToast(apiError(err, t("contributions.theRecordCouldNotBeDeleted")), "error");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
-    const handleFilter = async () => {
-        setLoading(true);
-        try {
-            const params = new URLSearchParams();
-            if (filterType) params.append("type", filterType);
-            if (filterParish) params.append("parishId", filterParish);
-            if (dateRange.start) params.append("startDate", dateRange.start);
-            if (dateRange.end) params.append("endDate", dateRange.end);
+  if (!user) return null;
 
-            const [contRes, sumRes] = await Promise.all([
-                api.get(`/contributions?${params.toString()}`),
-                api.get(`/contributions/summary?${params.toString()}`),
-            ]);
-            setContributions(contRes.data);
-            setSummary(sumRes.data);
-        } catch (error) {
-            console.error("Filter failed:", error);
-        } finally {
-            setLoading(false);
-        }
-    };
+  const filtered = !!(list.query || type || place.presbyteryId || place.parishId || range.startDate || range.endDate);
+  const topTypes = summary
+    ? Object.entries(summary.byType)
+        .filter(([, v]) => v.amount > 0)
+        .sort((a, b) => b[1].amount - a[1].amount)
+        .slice(0, 4)
+    : [];
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        try {
-            const payload = clean({ ...formData, amount: Number(formData.amount) });
-            if (editingContribution) {
-                await api.patch(`/contributions/${editingContribution.id}`, payload);
-            } else {
-                await api.post("/contributions", payload);
-            }
-            setShowModal(false);
-            resetForm();
-            loadInitialData();
-            addToast(editingContribution ? t("contributions.contributionUpdated") : t("contributions.contributionRecorded"), "success");
-        } catch (error: any) {
-            addToast(apiError(error), "error");
-        }
-    };
+  return (
+    <AppShell
+      title={t("contributions.offeringsAndContributions")}
+      subtitle={t("contributions.offeringsTithesAndOtherGiftsReceived")}
+      actions={
+        <>
+          <DataTransfer module="contributions" canImport={false} canExport={can("DOWNLOAD")} pdf filters={filters} />
+          {can("CREATE") && (
+            <Button icon={<Plus className="h-4 w-4" />} onClick={openNew}>
+              {t("contributions.recordAContribution")}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="flex flex-col gap-6">
+        {summary && (
+          <Figures
+            items={[
+              { label: t("contributions.totalReceived"), value: fmtMoney(summary.totalAmount), note: t("contributions.giftsCount", { 0: fmtNum(summary.totalCount) }) },
+              ...topTypes.map(([k, v]) => ({ label: tEnum("contributionType", k), value: fmtMoney(v.amount), note: fmtNum(v.count) })),
+            ]}
+          />
+        )}
 
-    const resetForm = () => {
-        setFormData({
-            amount: 0,
-            type: "offering",
-            date: new Date().toISOString().split('T')[0],
-            memberId: "",
-            contributorName: "",
-            parishId: "",
-            purpose: "",
-            paymentMethod: "cash",
-            transactionReference: "",
-        });
-        setEditingContribution(null);
-    };
-
-    const handleEdit = (c: Contribution) => {
-        setEditingContribution(c);
-        setFormData({
-            amount: Number(c.amount),
-            type: c.type,
-            date: c.date.substring(0, 10),
-            memberId: c.memberId || "",
-            contributorName: c.contributorName || "",
-            parishId: c.parishId,
-            purpose: c.purpose || "",
-            paymentMethod: c.paymentMethod,
-            transactionReference: c.transactionReference || "",
-        });
-        setShowModal(true);
-    };
-
-    const handleDelete = async (id: string) => {
-        try {
-            setIsActionLoading(true);
-            await api.delete(`/contributions/${id}`);
-            setConfirmDelete({ id: "", isOpen: false });
-            loadInitialData();
-            addToast(t("contributions.contributionDeleted"), "success");
-        } catch (error) {
-            addToast(t("contributions.theRecordCouldNotBeDeleted"), "error");
-        } finally {
-            setIsActionLoading(false);
-        }
-    };
-
-    if (!user) return null;
-
-    return (
-        <AppShell
-            title={t("contributions.offeringsAndContributions")}
-            subtitle={t("contributions.offeringsTithesAndOtherGiftsReceived")}
-            userName={`${user.firstName} ${user.lastName}`}
-            userRole={user.role}
-            onLogout={() => { authService.logout(); router.push("/login"); }}
-        >
-            <div className="space-y-6">
-                {/* Stats Dashboard */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="p-3 bg-epr-green-50 rounded-xl">
-                                <DollarSign className="h-6 w-6 text-epr-green-600" />
-                            </div>
-                            <span className="flex items-center text-[10px] font-bold text-green-500 bg-green-50 px-2 py-0.5 rounded-full">
-                                <ArrowUpRight className="h-3 w-3 mr-0.5" />
-                                12%
-                            </span>
-                        </div>
-                        <p className="text-gray-400 text-xs font-bold uppercase tracking-widest">{t("contributions.totalReceived")}</p>
-                        <h3 className="text-2xl font-black text-gray-900 mt-1">
-                            {fmtMoney(summary?.totalAmount)}
-                        </h3>
-                    </div>
-
-                    <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="p-3 bg-blue-50 rounded-xl">
-                                <Receipt className="h-6 w-6 text-blue-600" />
-                            </div>
-                            <span className="text-[10px] font-bold text-gray-400">{t("contributions.numberOfGifts")}</span>
-                        </div>
-                        <p className="text-gray-400 text-xs font-bold uppercase tracking-widest">{t("contributions.giftsRecorded")}</p>
-                        <h3 className="text-2xl font-black text-gray-900 mt-1">
-                            {fmtNum(summary?.totalCount)}
-                        </h3>
-                    </div>
-
-                    <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="p-3 bg-purple-50 rounded-xl">
-                                <TrendingUp className="h-6 w-6 text-purple-600" />
-                            </div>
-                            <span className="text-[10px] font-bold text-epr-green-500">{t("contributions.largestSource")}</span>
-                        </div>
-                        <p className="text-gray-400 text-xs font-bold uppercase tracking-widest">{t("contributions.mainKindOfIncome")}</p>
-                        <h3 className="text-2xl font-black text-gray-900 mt-1 uppercase" style={{ fontSize: '1.2rem' }}>
-                            {summary && summary.totalCount > 0
-                                ? tEnum("contributionType", Object.keys(summary.byType).reduce((a, b) => (summary.byType[a].amount >= summary.byType[b].amount ? a : b)))
-                                : "—"}
-                        </h3>
-                    </div>
-
-                    <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm flex flex-col justify-center items-center gap-2 border-dashed border-2 hover:bg-epr-green-50/10 cursor-pointer group transition-all" onClick={() => { resetForm(); setShowModal(true); }}>
-                        <div className="p-3 bg-epr-green-600 text-white rounded-full group-hover:scale-110 transition-transform">
-                            <Plus className="h-6 w-6" />
-                        </div>
-                        <p className="text-xs font-bold text-epr-green-600 uppercase tracking-widest mt-1">{t("contributions.recordAContribution")}</p>
-                    </div>
-                </div>
-
-                {/* Filters/Search Row */}
-                <div className="bg-white border border-gray-100 rounded-2xl p-6 shadow-sm space-y-4">
-                    <div className="flex flex-col lg:flex-row gap-4">
-                        <div className="flex-1 relative">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-300" />
-                            <input
-                                type="text"
-                                placeholder={t("contributions.searchByReceiptNumber")}
-                                className="input-premium pl-10"
-                            />
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                            <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-semibold">
-                                <option value="">{t("contributions.type")}</option>
-                                {enumOptions("contributionType").map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                            </select>
-                            <select value={filterParish} onChange={(e) => setFilterParish(e.target.value)} className="px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-semibold">
-                                <option value="">{t("common.parish")}</option>
-                                {parishes.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                            </select>
-                            <button onClick={handleFilter} className="px-6 py-2 bg-gray-900 text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-black transition-all active:scale-95 shadow-sm">{t("contributions.filter")}</button>
-                            <button onClick={() => { setFilterType(""); setFilterParish(""); loadInitialData(); }} className="px-6 py-2 bg-gray-100 text-gray-500 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-gray-200 transition-all active:scale-95 shadow-sm">{t("common.reset")}</button>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Transactions Table */}
-                <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left">
-                            <thead>
-                                <tr className="bg-gray-50 border-b border-gray-100">
-                                    <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest">{t("contributions.receipt")}</th>
-                                    <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest">{t("contributions.giver")}</th>
-                                    <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest">{t("contributions.typePayment")}</th>
-                                    <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest text-right">{t("contributions.amountRwf")}</th>
-                                    <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest">{t("common.status")}</th>
-                                    <th className="px-6 py-4 text-[10px] font-bold text-gray-400 uppercase tracking-widest text-right">{t("common.actions")}</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-50">
-                                {loading ? (
-                                    Array(5).fill(0).map((_, i) => <tr key={i} className="h-16 animate-pulse bg-gray-50/50"></tr>)
-                                ) : contributions.map((c) => (
-                                    <tr key={c.id} className="hover:bg-gray-50/50 transition-colors group">
-                                        <td className="px-6 py-4">
-                                            <div className="font-mono text-xs text-gray-500">{c.receiptNumber}</div>
-                                            <div className="text-[10px] text-gray-400 flex items-center gap-1">
-                                                <Calendar className="h-3 w-3" />
-                                                {fmtDate(c.date)}
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <div className="font-bold text-gray-900">{c.member ? `${c.member.firstName} ${c.member.lastName}` : (c.contributorName || t("contributions.generalCollection"))}</div>
-                                            <div className="text-[10px] text-epr-green-600 font-bold">{c.parish?.name}</div>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <div className="flex flex-col">
-                                                <span className="text-xs font-bold text-gray-700">{tEnum("contributionType", c.type)}</span>
-                                                <span className="text-[10px] text-gray-400 flex items-center gap-1">
-                                                    <CreditCard className="h-3 w-3" />
-                                                    {tEnum("paymentMethod", c.paymentMethod)}
-                                                </span>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <div className="text-sm font-black text-gray-900">{fmtNum(c.amount)}</div>
-                                        </td>
-                                        <td className="px-6 py-4">
-                                            <span className="flex items-center gap-1 text-[10px] font-bold text-green-600">
-                                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                                {c.collectorName}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <button onClick={() => handleEdit(c)} className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg">
-                                                    <Edit className="h-4 w-4" />
-                                                </button>
-                                                <button onClick={() => setConfirmDelete({ id: c.id, isOpen: true })} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg">
-                                                    <Trash2 className="h-4 w-4" />
-                                                </button>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                    {!loading && contributions.length === 0 && (
-                        <div className="py-20 text-center flex flex-col items-center">
-                            <Banknote className="h-16 w-16 text-gray-100 mb-2" />
-                            <p className="text-gray-400 font-bold uppercase tracking-widest text-xs">{t("contributions.nothingFound")}</p>
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            {/* Contribution Modal */}
-            {showModal && (
-                <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-                    <div className="bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-                        <div className="bg-epr-green-600 px-8 py-10 text-white relative overflow-hidden">
-                            <div className="relative z-10">
-                                <h2 className="text-3xl font-black italic tracking-tighter">{t("contributions.contribution")}</h2>
-                                <p className="text-epr-green-100 text-xs font-bold uppercase tracking-[0.4em] mt-1">{t("contributions.moneyReceivedByTheChurch")}</p>
-                            </div>
-                            <button onClick={() => setShowModal(false)} className="absolute top-6 right-6 p-2 bg-white/10 hover:bg-white/20 rounded-full transition-colors">
-                                <X className="h-6 w-6 text-white" />
-                            </button>
-                            <DollarSign className="absolute -bottom-10 -right-10 h-48 w-48 text-white/5 rotate-12" />
-                        </div>
-
-                        <form onSubmit={handleSubmit} className="p-10 space-y-6">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div className="md:col-span-2 space-y-1.5">
-                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">{t("contributions.amountRwf2")}</label>
-                                    <input
-                                        type="number" required
-                                        placeholder="0.00"
-                                        value={formData.amount}
-                                        onChange={(e) => setFormData({ ...formData, amount: parseFloat(e.target.value) })}
-                                        className="w-full px-6 py-4 bg-gray-50 border border-gray-100 rounded-2xl text-2xl font-black text-gray-900 placeholder:text-gray-200 outline-none focus:ring-4 focus:ring-epr-green-500/10 focus:border-epr-green-500 transition-all"
-                                    />
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">{t("contributions.type2")}</label>
-                                    <select required value={formData.type} onChange={(e) => setFormData({ ...formData, type: e.target.value as any })} className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl outline-none focus:ring-4 focus:ring-epr-green-500/10 font-bold text-gray-700">
-                                        {enumOptions("contributionType").map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                    </select>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">{t("contributions.paidBy")}</label>
-                                    <select required value={formData.paymentMethod} onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value as any })} className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl outline-none focus:ring-4 focus:ring-epr-green-500/10 font-bold text-gray-700">
-                                        {enumOptions("paymentMethod").filter((o) => o.value !== "cheque").map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                    </select>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">{t("contributions.dateReceived")}</label>
-                                    <input type="date" required value={formData.date} onChange={(e) => setFormData({ ...formData, date: e.target.value })} className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl outline-none" />
-                                </div>
-
-                                <div className="space-y-1.5">
-                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">{t("contributions.parish")}</label>
-                                    <select required value={formData.parishId} onChange={(e) => setFormData({ ...formData, parishId: e.target.value })} className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl outline-none">
-                                        <option value="">{t("common.chooseAParish")}</option>
-                                        {parishes.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                    </select>
-                                </div>
-
-                                <div className="md:col-span-2 space-y-1.5">
-                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">{t("contributions.memberOptional")}</label>
-                                    <select value={formData.memberId} onChange={(e) => setFormData({ ...formData, memberId: e.target.value })} className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl outline-none">
-                                        <option value="">{t("contributions.notARegisteredMember")}</option>
-                                        {members.map(m => <option key={m.id} value={m.id}>{m.firstName} {m.lastName} (#{m.membershipNumber})</option>)}
-                                    </select>
-                                </div>
-
-                                {!formData.memberId && (
-                                    <div className="md:col-span-2 space-y-1.5">
-                                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">{t("contributions.nameOfTheGiverIfNot")}</label>
-                                        <input type="text" value={formData.contributorName} onChange={(e) => setFormData({ ...formData, contributorName: e.target.value })} className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl outline-none" />
-                                    </div>
-                                )}
-
-                                {formData.paymentMethod !== "cash" && (
-                                    <div className="md:col-span-2 space-y-1.5">
-                                        <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">{t("contributions.transactionReferenceMobileMoneyBankOr")}</label>
-                                        <input type="text" value={formData.transactionReference} onChange={(e) => setFormData({ ...formData, transactionReference: e.target.value })} className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl outline-none" />
-                                    </div>
-                                )}
-
-                                <div className="md:col-span-2 space-y-1.5">
-                                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest ml-1">{t("contributions.notes")}</label>
-                                    <textarea rows={2} value={formData.purpose} onChange={(e) => setFormData({ ...formData, purpose: e.target.value })} placeholder={t("contributions.anythingWorthNoting")} className="w-full px-4 py-3 bg-gray-50 border border-gray-100 rounded-xl outline-none resize-none" />
-                                </div>
-                            </div>
-
-                            <div className="flex gap-4 pt-4 border-t border-gray-100 mt-6">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowModal(false)}
-                                    className="btn-outline flex-1 py-4 text-xs tracking-widest"
-                                >
-                                    {t("common.discard")}
-                                </button>
-                                <button
-                                    type="submit"
-                                    className="btn-epr flex-[2] py-4 text-xs tracking-widest"
-                                >
-                                    {t("contributions.saveContribution")}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            )}
-
-            <ConfirmationModal
-                isOpen={confirmDelete.isOpen}
-                title={t("contributions.deleteContribution")}
-                message={t("contributions.deleteThisContributionRemovingMoneyRecords")}
-                type="danger"
-                onConfirm={() => handleDelete(confirmDelete.id)}
-                onCancel={() => setConfirmDelete({ id: "", isOpen: false })}
-                confirmText={t("contributions.delete")}
-                isLoading={isActionLoading}
+        <Panel flush>
+          <Toolbar>
+            <SearchInput value={list.query} onChange={list.setQuery} placeholder={t("list.searchContributions")} className="md:w-72" />
+            <PlaceFilters places={places} value={place} onChange={(v) => setPlace({ presbyteryId: v.presbyteryId, parishId: v.parishId })} />
+            <Select value={type} onChange={(e) => setType(e.target.value)} aria-label={t("contributions.type")} className="md:w-44">
+              <option value="">{t("list.allTypes")}</option>
+              {enumOptions("contributionType").map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </Select>
+            <Input
+              type="date"
+              aria-label={t("field.fromDate")}
+              value={range.startDate}
+              max={range.endDate || undefined}
+              onChange={(e) => setRange((r) => ({ ...r, startDate: e.target.value }))}
+              className="md:w-40"
             />
-        </AppShell>
-    );
+            <Input
+              type="date"
+              aria-label={t("field.toDate")}
+              value={range.endDate}
+              min={range.startDate || undefined}
+              onChange={(e) => setRange((r) => ({ ...r, endDate: e.target.value }))}
+              className="md:w-40"
+            />
+          </Toolbar>
+          <Table label={t("contributions.offeringsAndContributions")}>
+            <THead>
+              <Th>{t("contributions.receipt")}</Th>
+              <Th>{t("field.date")}</Th>
+              <Th>{t("contributions.giver")}</Th>
+              <Th>{t("contributions.type")}</Th>
+              <Th>{t("common.parish")}</Th>
+              <Th>{t("field.method")}</Th>
+              <Th align="right">{t("contributions.amountRwf")}</Th>
+              <Th><span className="sr-only">{t("common.actions")}</span></Th>
+            </THead>
+            <TBody>
+              {list.loading && !list.items.length ? (
+                <TableState colSpan={8} loading />
+              ) : !list.items.length ? (
+                <TableState
+                  colSpan={8}
+                  empty={
+                    filtered ? (
+                      t("common.noResults")
+                    ) : (
+                      <EmptyState
+                        icon={<Coins />}
+                        title={t("list.noContributions")}
+                        action={can("CREATE") && <Button icon={<Plus className="h-4 w-4" />} onClick={openNew}>{t("contributions.recordAContribution")}</Button>}
+                      />
+                    )
+                  }
+                />
+              ) : (
+                list.items.map((c) => (
+                  <Tr key={c.id}>
+                    <Td className="figures text-ink-2">{c.receiptNumber}</Td>
+                    <Td>{fmtDate(c.date)}</Td>
+                    <Td>
+                      <div>{giverName(c)}</div>
+                      {c.purpose && <div className="text-sm text-ink-2">{c.purpose}</div>}
+                    </Td>
+                    <Td>{tEnum("contributionType", c.type)}</Td>
+                    <Td className="text-ink-2">{c.parish?.name ?? "—"}</Td>
+                    <Td className="text-ink-2">
+                      <div>{tEnum("paymentMethod", c.paymentMethod)}</div>
+                      {c.transactionReference && <div className="figures text-sm">{c.transactionReference}</div>}
+                    </Td>
+                    <Td align="right" className="font-medium">{fmtMoney(c.amount, c.currency)}</Td>
+                    <Td>
+                      <RowActions
+                        onEdit={can("UPDATE") ? () => openEdit(c) : undefined}
+                        onDelete={can("DELETE") ? () => setToDelete(c) : undefined}
+                      />
+                    </Td>
+                  </Tr>
+                ))
+              )}
+            </TBody>
+          </Table>
+          <Pagination {...list.pager} />
+        </Panel>
+      </div>
+
+      <Modal
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editingId ? t("contributions.editContribution") : t("contributions.recordAContribution")}
+        description={editingId ? editingReceipt : t("contributions.receiptAuto")}
+        size="lg"
+        onSubmit={save}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setFormOpen(false)}>{t("common.discard")}</Button>
+            <Button type="submit" loading={saving}>{t("contributions.saveContribution")}</Button>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-6">
+          <FieldGroup title={t("contributions.contribution")}>
+            <FieldRow cols={3}>
+              <Field label={t("contributions.amountRwf")} required>
+                <Input type="number" min={1} step="any" inputMode="decimal" value={form.amount} onChange={set("amount")} required className="figures" />
+              </Field>
+              <Field label={t("contributions.type")} required>
+                <Select value={form.type} onChange={set("type")}>
+                  {enumOptions("contributionType").map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label={t("contributions.dateReceived")} required>
+                <Input type="date" value={form.date} onChange={set("date")} max={today()} required />
+              </Field>
+            </FieldRow>
+            <PlaceFields
+              places={places}
+              presbyteryId={formPresbytery}
+              parishId={form.parishId}
+              onChange={(v) => {
+                setFormPresbytery(v.presbyteryId);
+                setForm((f) => ({ ...f, parishId: v.parishId }));
+              }}
+            />
+            <Field label={t("field.purpose")}>
+              <Input value={form.purpose} onChange={set("purpose")} />
+            </Field>
+          </FieldGroup>
+
+          <FieldGroup title={t("contributions.giver")}>
+            <Segmented
+              label={t("contributions.giver")}
+              value={giver}
+              onChange={setGiver}
+              items={[
+                { value: "member", label: t("contributions.giverMember") },
+                { value: "other", label: t("contributions.giverOther") },
+                { value: "anonymous", label: t("contributions.giverAnonymous") },
+              ]}
+            />
+            {giver === "member" && (
+              <Field label={t("common.member")} required>
+                <RecordPicker<MemberRow>
+                  path="/members"
+                  value={form.memberId}
+                  selectedLabel={memberLabel}
+                  filters={{ parishId: form.parishId || undefined }}
+                  onChange={(id, row) => {
+                    setForm((f) => ({ ...f, memberId: id, parishId: f.parishId || row?.parishId || "" }));
+                    setMemberLabel(row ? `${row.firstName} ${row.lastName}` : "");
+                    if (row && !form.parishId) setFormPresbytery(places.presbyteryOf(row.parishId));
+                  }}
+                  label={(m) => `${m.firstName} ${m.lastName}`}
+                  detail={(m) => [m.membershipNumber, m.parish?.name].filter(Boolean).join(", ")}
+                />
+              </Field>
+            )}
+            {giver === "other" && (
+              <Field label={t("contributions.nameOfTheGiverIfNot")} required>
+                <Input value={form.contributorName} onChange={set("contributorName")} required />
+              </Field>
+            )}
+          </FieldGroup>
+
+          <FieldGroup title={t("contributions.payment")}>
+            <FieldRow>
+              <Field label={t("field.method")} required>
+                <Select value={form.paymentMethod} onChange={set("paymentMethod")}>
+                  {enumOptions("paymentMethod").map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </Select>
+              </Field>
+              {form.paymentMethod !== "cash" ? (
+                <Field label={t("contributions.transactionReferenceMobileMoneyBankOr")}>
+                  <Input value={form.transactionReference} onChange={set("transactionReference")} />
+                </Field>
+              ) : (
+                <div />
+              )}
+            </FieldRow>
+            <Field label={t("contributions.notes")}>
+              <Textarea value={form.notes} onChange={set("notes")} placeholder={t("contributions.anythingWorthNoting")} />
+            </Field>
+          </FieldGroup>
+        </div>
+      </Modal>
+
+      <ConfirmDialog
+        open={!!toDelete}
+        title={t("contributions.deleteContribution")}
+        message={t("contributions.deleteThisContributionRemovingMoneyRecords")}
+        confirmLabel={t("contributions.delete")}
+        loading={deleting}
+        onConfirm={remove}
+        onCancel={() => setToDelete(null)}
+      />
+    </AppShell>
+  );
 }

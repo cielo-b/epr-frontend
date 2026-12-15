@@ -1,14 +1,23 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans } from "next/font/google";
+import { IBM_Plex_Sans, IBM_Plex_Serif } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/ToastProvider";
 import { NotificationsProvider } from "@/lib/notifications-context";
 import { I18nProvider } from "@/lib/i18n";
 
 const plexSans = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600"],
   display: "swap",
+  variable: "--font-sans",
+});
+
+// Page titles, dialog titles and figures only.
+const plexSerif = IBM_Plex_Serif({
+  subsets: ["latin", "latin-ext"],
+  weight: ["500", "600"],
+  display: "swap",
+  variable: "--font-serif",
 });
 
 export const metadata: Metadata = {
@@ -33,7 +42,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={plexSans.className}>
+      <body className={`${plexSans.variable} ${plexSerif.variable}`}>
         <I18nProvider>
           <ToastProvider>
             <NotificationsProvider>

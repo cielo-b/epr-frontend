@@ -1,901 +1,572 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
-import { AppShell } from "@/components/AppShell";
-import api, { API_URL } from "@/lib/api";
-import { tEnum, t } from "@/lib/i18n";
-import { authService } from "@/lib/auth";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
-import { Send, Plus, Search, User as UserIcon, MoreVertical, MessageSquare, Users, Paperclip, Edit, UserPlus, Trash, X, MoreHorizontal, Download, File } from "lucide-react";
-
-import { format } from "date-fns";
+import { ArrowLeft, Download, FileText, MessageSquare, Paperclip, Pencil, Plus, Send, Settings2, Trash2, UserMinus, UserPlus } from "lucide-react";
+import { AppShell } from "@/components/AppShell";
 import { useToast } from "@/components/ToastProvider";
+import { Avatar, Button, ConfirmDialog, EmptyState, Field, IconButton, Input, Modal, SearchInput, cn } from "@/components/ui";
+import api, { API_URL } from "@/lib/api";
+import { authService } from "@/lib/auth";
+import { fmtDate, t } from "@/lib/i18n";
+import { useCurrentUser } from "@/lib/useCurrentUser";
 
-type User = {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email?: string;
-    role?: string;
-    avatarUrl?: string;
-};
+type Person = { id: string; firstName: string; lastName: string; avatarUrl?: string };
 
 type Message = {
-    id: string;
-    content: string;
-    sender: User;
-    createdAt: string;
-    updatedAt?: string;
-    attachmentUrl?: string; // Merged type
-    attachmentType?: string;
-    isDeleted?: boolean;
+  id: string;
+  content: string;
+  sender: Person;
+  createdAt: string;
+  updatedAt?: string;
+  attachmentUrl?: string;
+  attachmentType?: string;
+  isDeleted?: boolean;
+  conversation?: { id: string };
 };
 
 type Conversation = {
-    id: string;
-    name?: string;
-    isGroup: boolean;
-    participants: { user: User }[];
-    messages: Message[];
-    updatedAt: string;
+  id: string;
+  name?: string;
+  isGroup: boolean;
+  participants: { user: Person }[];
+  messages: Message[];
+  updatedAt: string;
 };
 
+/** Uploaded files are served next to the API, not under /api. */
+const fileUrl = (path = "") => (path.startsWith("http") ? path : `${API_URL.replace(/\/api\/?$/, "")}${path && !path.startsWith("/") ? "/" : ""}${path}`);
+const fullName = (p: Person) => `${p.firstName} ${p.lastName}`;
+const time = (iso: string) => {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+const sameDay = (a: string, b: string) => new Date(a).toDateString() === new Date(b).toDateString();
+
+/** A list of people to tick, with a search box. */
+function PeoplePicker({ people, selected, onToggle }: { people: Person[]; selected: string[]; onToggle: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const shown = people.filter((p) => fullName(p).toLowerCase().includes(q.trim().toLowerCase()));
+  return (
+    <div className="flex flex-col gap-3">
+      <SearchInput value={q} onChange={setQ} placeholder={t("chat.searchPeople")} />
+      <ul className="scrollbar-thin max-h-72 divide-y divide-line-soft overflow-y-auto rounded-panel border border-line">
+        {!shown.length ? (
+          <li className="px-4 py-6 text-center text-base text-ink-2">{people.length ? t("common.noResults") : t("chat.thereIsNobodyElseToAdd")}</li>
+        ) : (
+          shown.map((p) => (
+            <li key={p.id}>
+              <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-paper">
+                <input type="checkbox" className="h-4 w-4 accent-brand" checked={selected.includes(p.id)} onChange={() => onToggle(p.id)} />
+                <Avatar name={fullName(p)} src={p.avatarUrl ? fileUrl(p.avatarUrl) : undefined} size="sm" />
+                <span className="text-base text-ink">{fullName(p)}</span>
+              </label>
+            </li>
+          ))
+        )}
+      </ul>
+    </div>
+  );
+}
+
 export default function ChatPage() {
-    const [user, setUser] = useState<any>(null);
-    const [conversations, setConversations] = useState<Conversation[]>([]);
-    const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
-    const [messages, setMessages] = useState<Message[]>([]);
-    const [newMessage, setNewMessage] = useState("");
-    const [socket, setSocket] = useState<Socket | null>(null);
-    const [isNewChatModalOpen, setIsNewChatModalOpen] = useState(false);
-    const [availableUsers, setAvailableUsers] = useState<User[]>([]);
-    const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-    const [searchQuery, setSearchQuery] = useState("");
-    const [isGroupSettingsOpen, setIsGroupSettingsOpen] = useState(false);
-    const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
-    const [groupName, setGroupName] = useState("");
-    const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-    const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-    const [deleteTarget, setDeleteTarget] = useState<{ type: 'message' | 'conversation', id: string } | null>(null);
-    const [imageViewerOpen, setImageViewerOpen] = useState(false);
-    const [viewerImageUrl, setViewerImageUrl] = useState("");
-    const [isSidebarVisibleOnMobile, setIsSidebarVisibleOnMobile] = useState(true);
-    const messagesEndRef = useRef<HTMLDivElement>(null);
-    const fileInputRef = useRef<HTMLInputElement>(null);
-    const { addToast } = useToast();
+  const user = useCurrentUser();
+  const { addToast } = useToast();
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const activeRef = useRef<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const [sending, setSending] = useState(false);
 
-    const getAttachmentUrl = (path: string | undefined) => {
-        if (!path) return "";
-        if (path.startsWith('http')) return path;
+  const [picker, setPicker] = useState<null | "new" | "add">(null);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [groupOpen, setGroupOpen] = useState(false);
+  const [groupName, setGroupName] = useState("");
+  const [toDelete, setToDelete] = useState<{ kind: "message" | "conversation"; id: string } | null>(null);
+  const [viewer, setViewer] = useState<string | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
-        // More robust replacement of the /api suffix
-        const baseUrl = API_URL.replace(/\/api\/?$/, '');
-        const cleanPath = path.startsWith('/') ? path : `/${path}`;
-        return `${baseUrl}${cleanPath}`;
+  const loadConversations = () => api.get("/chat/conversations").then((r) => setConversations(r.data)).catch(() => undefined);
+
+  // One connection for the whole page; the open conversation is read through a ref.
+  useEffect(() => {
+    if (!user) return;
+    loadConversations();
+    const s = io(`${fileUrl()}/chat`, { auth: { token: authService.getToken() }, transports: ["websocket"] });
+    s.on("newMessage", (m: Message) => {
+      if (m.conversation?.id === activeRef.current) setMessages((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+      loadConversations();
+    });
+    s.on("messageUpdated", (m: Message) => setMessages((prev) => prev.map((x) => (x.id === m.id ? m : x))));
+    s.on("messageDeleted", ({ messageId }: { messageId: string }) => {
+      setMessages((prev) => prev.map((x) => (x.id === messageId ? { ...x, isDeleted: true } : x)));
+      loadConversations();
+    });
+    s.on("conversationUpdated", (c: Conversation) => setConversations((prev) => prev.map((x) => (x.id === c.id ? { ...x, ...c } : x))));
+    const gone = (conversationId: string, message: string) => {
+      setConversations((prev) => prev.filter((c) => c.id !== conversationId));
+      if (activeRef.current === conversationId) {
+        setActiveId(null);
+        addToast(message, "info");
+      }
     };
+    s.on("participantRemoved", ({ conversationId, userId }: { conversationId: string; userId: string }) => {
+      if (userId === user.id) gone(conversationId, t("chat.youWereRemovedFromThisConversation"));
+      else loadConversations();
+    });
+    s.on("conversationDeleted", ({ conversationId }: { conversationId: string }) => gone(conversationId, t("chat.thisConversationWasDeleted")));
+    setSocket(s);
+    return () => {
+      s.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
-    // Initialize User and Socket
-    useEffect(() => {
-        const currentUser = authService.getUser();
-        if (currentUser) {
-            setUser(currentUser);
+  useEffect(() => {
+    activeRef.current = activeId;
+    setEditingId(null);
+    setDraft("");
+    if (!activeId) return;
+    socket?.emit("joinConversation", activeId);
+    api.get(`/chat/conversations/${activeId}/messages`).then((r) => setMessages(r.data)).catch(() => setMessages([]));
+  }, [activeId, socket]);
 
-            // Handle initial view state based on screen size
-            if (window.innerWidth < 768 && activeConversationId) {
-                setIsSidebarVisibleOnMobile(false);
-            }
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [messages]);
 
-            // Determine Socket URL (Base URL of API)
-            const socketUrl = getAttachmentUrl("");
-            const newSocket = io(`${socketUrl}/chat`, {
-                auth: { token: authService.getToken() },
-                transports: ['websocket']
-            });
+  const nameOf = (c: Conversation) => {
+    if (c.name) return c.name;
+    const others = c.participants.filter((p) => p.user.id !== user?.id);
+    if (!others.length) return t("chat.justYou");
+    return others.length === 1 ? fullName(others[0].user) : others.map((p) => p.user.firstName).join(", ");
+  };
 
-            newSocket.on('connect', () => {
-                console.log("Connected to chat socket");
-            });
+  const shown = useMemo(
+    () => conversations.filter((c) => nameOf(c).toLowerCase().includes(filter.trim().toLowerCase())),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [conversations, filter, user],
+  );
+  const active = conversations.find((c) => c.id === activeId);
 
-            newSocket.on('newMessage', (message: Message) => {
-                setMessages((prev) => [...prev, message]);
-                loadConversations();
-            });
+  const send = async (e?: React.FormEvent, attachment?: { url: string; type: string }) => {
+    e?.preventDefault();
+    if (!activeId) return;
+    const content = draft.trim();
+    if (editingId) {
+      if (!content) return;
+      try {
+        await api.patch(`/chat/messages/${editingId}`, { content });
+        setEditingId(null);
+        setDraft("");
+      } catch {
+        addToast(t("chat.theMessageCouldNotBeChanged"), "error");
+      }
+      return;
+    }
+    if (!content && !attachment) return;
+    setSending(true);
+    try {
+      const res = await api.post("/chat/messages", { conversationId: activeId, content, attachmentUrl: attachment?.url, attachmentType: attachment?.type });
+      setDraft("");
+      if (res.data?.id) setMessages((prev) => (prev.some((x) => x.id === res.data.id) ? prev : [...prev, res.data]));
+      loadConversations();
+    } catch {
+      addToast(t("chat.theMessageCouldNotBeSent"), "error");
+    } finally {
+      setSending(false);
+    }
+  };
 
-            newSocket.on('conversationUpdated', (updatedConv: Conversation) => {
-                setConversations(prev => prev.map(c => c.id === updatedConv.id ? updatedConv : c));
-            });
+  const upload = async (file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    try {
+      const res = await api.post("/chat/upload", body, { headers: { "Content-Type": "multipart/form-data" } });
+      await send(undefined, { url: res.data.url, type: res.data.type });
+    } catch {
+      addToast(t("chat.theFileCouldNotBeSent"), "error");
+    }
+  };
 
-            newSocket.on('participantRemoved', ({ conversationId, userId }: { conversationId: string, userId: string }) => {
-                if (userId === currentUser.id) {
-                    setConversations(prev => prev.filter(c => c.id !== conversationId));
-                    if (activeConversationId === conversationId) {
-                        setActiveConversationId(null);
-                        addToast(t("chat.youWereRemovedFromThisConversation"), "info");
-                    }
-                } else {
-                    loadConversations();
-                }
-            });
+  const openPicker = async (kind: "new" | "add") => {
+    try {
+      const res = await api.get("/users/directory");
+      const taken = kind === "add" && active ? active.participants.map((p) => p.user.id) : [user?.id];
+      setPeople((res.data as Person[]).filter((p) => !taken.includes(p.id)));
+      setSelected([]);
+      setPicker(kind);
+    } catch {
+      addToast(t("chat.theListOfPeopleCouldNot"), "error");
+    }
+  };
 
-            newSocket.on('messageUpdated', (updatedMsg: Message) => {
-                setMessages(prev => prev.map(m => m.id === updatedMsg.id ? updatedMsg : m));
-            });
-
-            newSocket.on('messageDeleted', ({ messageId, conversationId }: { messageId: string, conversationId: string }) => {
-                loadConversations();
-            });
-
-            newSocket.on('conversationDeleted', ({ conversationId }: { conversationId: string }) => {
-                setConversations(prev => prev.filter(c => c.id !== conversationId));
-                if (activeConversationId === conversationId) {
-                    setActiveConversationId(null);
-                    addToast(t("chat.thisConversationWasDeleted"), "info");
-                }
-            });
-
-            setSocket(newSocket);
-
-            return () => {
-                newSocket.disconnect();
-            };
-        }
-    }, [activeConversationId]);
-
-    // Load Conversations
-    useEffect(() => {
+  const confirmPicker = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selected.length) return;
+    try {
+      if (picker === "new") {
+        const group = selected.length > 1;
+        const res = await api.post("/chat/conversations", { participantIds: selected, isGroup: group, name: group ? t("chat.newGroup") : undefined });
+        setConversations((prev) => [res.data, ...prev.filter((c) => c.id !== res.data.id)]);
+        setActiveId(res.data.id);
+      } else if (activeId) {
+        await api.post(`/chat/conversations/${activeId}/participants`, { userIds: selected });
+        addToast(t("chat.peopleAdded"), "success");
         loadConversations();
-    }, []);
+      }
+      setPicker(null);
+    } catch {
+      addToast(picker === "new" ? t("chat.theConversationCouldNotBeStarted") : t("chat.peopleCouldNotBeAdded"), "error");
+    }
+  };
 
-    const loadConversations = async () => {
-        try {
-            const res = await api.get('/chat/conversations');
-            setConversations(res.data);
-        } catch (err) {
-            console.error("Failed to load conversations", err);
-        }
-    };
+  const renameGroup = async () => {
+    if (!activeId || !groupName.trim()) return;
+    try {
+      await api.patch(`/chat/conversations/${activeId}`, { name: groupName.trim() });
+      loadConversations();
+      addToast(t("chat.groupRenamed"), "success");
+    } catch {
+      addToast(t("chat.theGroupNameCouldNotBe"), "error");
+    }
+  };
 
-    // Load Messages when active conversation changes
-    useEffect(() => {
-        if (activeConversationId) {
-            loadMessages(activeConversationId);
-            if (socket) {
-                socket.emit('joinConversation', activeConversationId);
-            }
-        }
-    }, [activeConversationId, socket]);
+  const removeMember = async (userId: string) => {
+    if (!activeId) return;
+    try {
+      await api.delete(`/chat/conversations/${activeId}/participants/${userId}`);
+      addToast(t("chat.personRemovedFromTheGroup"), "success");
+      loadConversations();
+    } catch {
+      addToast(t("chat.thePersonCouldNotBeRemoved"), "error");
+    }
+  };
 
-    const loadMessages = async (id: string) => {
-        try {
-            const res = await api.get(`/chat/conversations/${id}/messages`);
-            setMessages(res.data);
-            scrollToBottom();
-        } catch (err) {
-            console.error("Failed to load messages", err);
-        }
-    };
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    try {
+      if (toDelete.kind === "message") {
+        await api.delete(`/chat/messages/${toDelete.id}`);
+        setMessages((prev) => prev.map((x) => (x.id === toDelete.id ? { ...x, isDeleted: true } : x)));
+        addToast(t("chat.messageDeleted"), "success");
+      } else {
+        await api.delete(`/chat/conversations/${toDelete.id}`);
+        setConversations((prev) => prev.filter((c) => c.id !== toDelete.id));
+        setActiveId(null);
+        setGroupOpen(false);
+        addToast(t("chat.conversationDeleted"), "success");
+      }
+    } catch {
+      addToast(toDelete.kind === "message" ? t("chat.theMessageCouldNotBeDeleted") : t("chat.theConversationCouldNotBeDeleted"), "error");
+    } finally {
+      setToDelete(null);
+    }
+  };
 
-    const scrollToBottom = () => {
-        setTimeout(() => {
-            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-        }, 100);
-    };
+  if (!user) return null;
 
-    useEffect(() => {
-        scrollToBottom();
-    }, [messages]);
-
-    const handleSendMessage = async (e?: React.FormEvent, attachmentUrl?: string, attachmentType?: string) => {
-        if (e) e.preventDefault();
-
-        if (editingMessageId) {
-            if (newMessage.trim()) {
-                await handleEditMessage(editingMessageId, newMessage.trim());
-            }
-            return;
-        }
-
-        if ((!newMessage.trim() && !attachmentUrl) || !activeConversationId || !user || !socket) return;
-
-        const content = newMessage.trim();
-
-        try {
-            await api.post('/chat/messages', {
-                conversationId: activeConversationId,
-                content: content || "",
-                attachmentUrl,
-                attachmentType
-            });
-
-            setNewMessage("");
-            if (editingMessageId) setEditingMessageId(null);
-            await loadMessages(activeConversationId);
-        } catch (err) {
-            addToast(t("chat.theMessageCouldNotBeSent"), "error");
-        }
-    };
-
-    const handleCreateConversation = async () => {
-        if (selectedUserIds.length === 0) return;
-
-        try {
-            const res = await api.post('/chat/conversations', {
-                participantIds: selectedUserIds,
-                isGroup: selectedUserIds.length > 1,
-                name: selectedUserIds.length > 1 ? t("chat.newGroup") : undefined
-            });
-
-            setConversations(prev => [res.data, ...prev]);
-            setActiveConversationId(res.data.id);
-            setIsNewChatModalOpen(false);
-            setSelectedUserIds([]);
-            setIsSidebarVisibleOnMobile(false);
-        } catch (err) {
-            addToast(t("chat.theConversationCouldNotBeStarted"), "error");
-        }
-    };
-
-    const openNewChatModal = async () => {
-        try {
-            const res = await api.get('/users/directory');
-            const others = res.data.filter((u: User) => u.id !== user?.id);
-            setAvailableUsers(others);
-            setIsNewChatModalOpen(true);
-        } catch (err) {
-            addToast(t("chat.theListOfPeopleCouldNot"), "error");
-        }
-    };
-
-    const toggleUserSelection = (id: string) => {
-        setSelectedUserIds(prev =>
-            prev.includes(id) ? prev.filter(uid => uid !== id) : [...prev, id]
-        );
-    };
-
-    const handleUpdateGroup = async () => {
-        if (!activeConversationId || !groupName.trim()) return;
-        try {
-            await api.patch(`/chat/conversations/${activeConversationId}`, { name: groupName });
-            setGroupName("");
-        } catch (err) {
-            addToast(t("chat.theGroupNameCouldNotBe"), "error");
-        }
-    };
-
-    const handleAddMembers = async () => {
-        if (!activeConversationId || selectedUserIds.length === 0) return;
-        try {
-            await api.post(`/chat/conversations/${activeConversationId}/participants`, { userIds: selectedUserIds });
-            setIsAddMemberOpen(false);
-            setSelectedUserIds([]);
-            addToast(t("chat.peopleAdded"));
-        } catch (err) {
-            addToast(t("chat.peopleCouldNotBeAdded"), "error");
-        }
-    };
-
-    const handleRemoveMember = async (userId: string) => {
-        if (!activeConversationId) return;
-        try {
-            await api.delete(`/chat/conversations/${activeConversationId}/participants/${userId}`);
-            addToast(t("chat.personRemovedFromTheGroup"));
-        } catch (err) {
-            addToast(t("chat.thePersonCouldNotBeRemoved"), "error");
-        }
-    };
-
-    const handleUploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (!e.target.files || e.target.files.length === 0) return;
-        const file = e.target.files[0];
-        const formData = new FormData();
-        formData.append('file', file);
-
-        try {
-            const res = await api.post('/chat/upload', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' }
-            });
-            await handleSendMessage(undefined, res.data.url, res.data.type);
-            addToast(t("chat.fileSent"));
-        } catch (err) {
-            addToast(t("chat.theFileCouldNotBeSent"), "error");
-        }
-        if (fileInputRef.current) fileInputRef.current.value = "";
-    };
-
-    const handleEditMessage = async (messageId: string, newContent: string) => {
-        try {
-            await api.patch(`/chat/messages/${messageId}`, { content: newContent });
-            setEditingMessageId(null);
-            setNewMessage("");
-        } catch (err) {
-            addToast(t("chat.theMessageCouldNotBeChanged"), "error");
-        }
-    };
-
-    const handleDeleteMessage = async (messageId: string) => {
-        setDeleteTarget({ type: 'message', id: messageId });
-        setDeleteConfirmOpen(true);
-    };
-
-    const handleDeleteConversation = async () => {
-        if (!activeConversationId) return;
-        setDeleteTarget({ type: 'conversation', id: activeConversationId });
-        setDeleteConfirmOpen(true);
-    };
-
-    const confirmDelete = async () => {
-        if (!deleteTarget) return;
-
-        try {
-            if (deleteTarget.type === 'message') {
-                await api.delete(`/chat/messages/${deleteTarget.id}`);
-                addToast(t("chat.messageDeleted"));
-            } else {
-                await api.delete(`/chat/conversations/${deleteTarget.id}`);
-                addToast(t("chat.conversationDeleted"));
-            }
-        } catch (err) {
-            addToast(deleteTarget.type === "message" ? t("chat.theMessageCouldNotBeDeleted") : t("chat.theConversationCouldNotBeDeleted"), "error");
-        } finally {
-            setDeleteConfirmOpen(false);
-            setDeleteTarget(null);
-        }
-    };
-
-    const handleDownloadFile = (url: string, filename?: string) => {
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = filename || url.split('/').pop() || 'download';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-    };
-
-    const toggleGroupSettings = () => {
-        const activeConversation = conversations.find(c => c.id === activeConversationId);
-        if (activeConversation && activeConversation.isGroup) {
-            setGroupName(activeConversation.name || "");
-            setIsGroupSettingsOpen(!isGroupSettingsOpen);
-        }
-    };
-
-    const getConversationName = (conv: Conversation) => {
-        if (conv.name) return conv.name;
-        const otherParticipants = conv.participants.filter(p => p.user.id !== user?.id);
-        if (otherParticipants.length === 0) return t("chat.justYou");
-        if (otherParticipants.length === 1) return `${otherParticipants[0].user.firstName} ${otherParticipants[0].user.lastName}`;
-        return otherParticipants.map(p => p.user.firstName).join(", ");
-    };
-
-    const activeConversation = conversations.find(c => c.id === activeConversationId);
-
-    return (
-        <AppShell title={t("chat.messages")} userName={user?.firstName} userRole={user?.role}>
-            <div className="flex h-[calc(100vh-10rem)] md:h-[calc(100vh-8rem)] bg-white rounded-xl md:rounded-2xl shadow-sm border border-gray-200 overflow-hidden relative">
-
-                {/* Sidebar */}
-                <div className={`${isSidebarVisibleOnMobile ? 'w-full flex' : 'hidden'} md:flex md:w-80 border-r border-gray-200 flex-col bg-gray-50/50 absolute inset-0 md:relative z-20`}>
-                    <div className="p-4 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-gray-50/50 backdrop-blur-sm z-10">
-                        <h2 className="font-bold text-gray-800 text-lg">{t("chat.messages2")}</h2>
-                        <button
-                            onClick={openNewChatModal}
-                            className="p-2 bg-brand-green-100 text-brand-green-700 rounded-lg hover:bg-brand-green-200 transition-colors"
-                            title={t("chat.newConversation")}
-                        >
-                            <Plus className="h-5 w-5" />
-                        </button>
-                    </div>
-
-                    <div className="p-3">
-                        <div className="relative">
-                            <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
-                            <input
-                                placeholder={t("chat.searchConversations")}
-                                className="w-full pl-9 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-brand-green-500 focus:border-brand-green-500"
-                            />
-                        </div>
-                    </div>
-
-                    <div className="flex-1 overflow-y-auto custom-scrollbar">
-                        {conversations.length === 0 ? (
-                            <div className="p-8 text-center text-gray-400">
-                                <MessageSquare className="h-10 w-10 mx-auto mb-2 opacity-50" />
-                                <p className="text-sm">{t("chat.noConversationsYet")}</p>
-                            </div>
-                        ) : (
-                            conversations.map(conv => {
-                                const isActive = conv.id === activeConversationId;
-                                return (
-                                    <div
-                                        key={conv.id}
-                                        onClick={() => {
-                                            setActiveConversationId(conv.id);
-                                            setIsSidebarVisibleOnMobile(false);
-                                        }}
-                                        className={`p-4 cursor-pointer hover:bg-gray-100 transition-colors border-b border-gray-100 last:border-0 ${isActive ? 'bg-white border-l-4 border-l-brand-green-500 shadow-sm' : 'border-l-4 border-l-transparent'}`}
-                                    >
-                                        <div className="flex items-start gap-3">
-                                            <div className="h-10 w-10 rounded-full bg-gradient-to-br from-brand-green-400 to-blue-500 flex items-center justify-center text-white font-bold shrink-0">
-                                                {getConversationName(conv).charAt(0)}
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <h3 className={`text-sm font-semibold truncate ${isActive ? 'text-gray-900' : 'text-gray-700'}`}>
-                                                    {getConversationName(conv)}
-                                                </h3>
-                                                <p className="text-xs text-gray-500 truncate mt-0.5">
-                                                    {conv.messages && conv.messages.length > 0
-                                                        ? conv.messages[conv.messages.length - 1].content
-                                                        : <span className="italic text-gray-400">{t("chat.noMessagesYet")}</span>}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                );
-                            })
-                        )}
-                    </div>
-                </div>
-
-                {/* Main Chat Area */}
-                <div className={`flex-1 flex flex-col min-w-0 bg-white ${!isSidebarVisibleOnMobile ? 'flex w-full' : 'hidden md:flex'}`}>
-                    {activeConversation ? (
-                        <>
-                            {/* Header */}
-                            <div className="h-14 md:h-16 border-b border-gray-200 flex items-center justify-between px-3 md:px-6 bg-white sticky top-0 z-10">
-                                <div className="flex items-center gap-2 md:gap-3">
-                                    <button
-                                        onClick={() => setIsSidebarVisibleOnMobile(true)}
-                                        className="md:hidden p-2 text-gray-500 hover:bg-gray-100 rounded-lg mr-1"
-                                    >
-                                        <X className="h-5 w-5 rotate-90" />
-                                    </button>
-                                    <div className="h-9 w-9 md:h-10 md:w-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-600 font-bold text-base md:text-lg">
-                                        {getConversationName(activeConversation).charAt(0)}
-                                    </div>
-                                    <div className="min-w-0">
-                                        <h2 className="font-bold text-gray-900 truncate text-sm md:text-base">{getConversationName(activeConversation)}</h2>
-                                        <p className="text-[10px] md:text-xs text-green-600 flex items-center gap-1">
-                                            <span className="w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-green-500 block"></span> {t("chat.online")}
-                                        </p>
-                                    </div>
-                                </div>
-                                <div className="flex items-center gap-2 text-gray-500">
-                                    <button
-                                        onClick={activeConversation.isGroup ? toggleGroupSettings : handleDeleteConversation}
-                                        className="p-2 hover:bg-gray-100 rounded-full transition-colors relative group"
-                                        title={activeConversation.isGroup ? t("chat.groupSettings") : t("chat.deleteConversation")}
-                                    >
-                                        <MoreVertical className="h-5 w-5" />
-                                        {!activeConversation.isGroup && (
-                                            <div className="absolute right-0 top-10 w-32 bg-white shadow-xl rounded-lg p-1 hidden group-hover:block border border-gray-100">
-                                                <div className="text-xs text-red-600 px-2 py-1">{t("chat.deleteConversation2")}</div>
-                                            </div>
-                                        )}
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Messages */}
-                            <div className="flex-1 overflow-y-auto p-4 md:p-6 bg-gray-50/30 custom-scrollbar space-y-4">
-                                {messages.map((msg, idx) => {
-                                    const isMe = msg.sender?.id === user?.id;
-                                    const showAvatar = idx === 0 || messages[idx - 1].sender.id !== msg.sender.id;
-
-                                    return (
-                                        <div key={msg.id} className={`flex gap-2 md:gap-3 group/msg ${isMe ? 'flex-row-reverse' : ''}`}>
-                                            <div className={`h-7 w-7 md:h-8 md:w-8 rounded-full flex items-center justify-center text-[10px] md:text-xs font-bold shrink-0 ${showAvatar ? (isMe ? 'bg-brand-green-100 text-brand-green-700' : 'bg-gray-200 text-gray-700') : 'invisible'}`}>
-                                                {msg.sender.firstName[0]}
-                                            </div>
-                                            <div className={`max-w-[85%] md:max-w-[70%] space-y-1`}>
-                                                <div className={`px-3 py-2 md:px-4 md:py-2 rounded-2xl shadow-sm text-xs md:text-sm relative ${msg.isDeleted ? 'bg-gray-100 border border-gray-200 text-gray-400 italic rounded-br-none' : (isMe ? 'bg-brand-green-600 text-white rounded-br-none' : 'bg-white border border-gray-200 text-gray-800 rounded-bl-none')}`}>
-                                                    {msg.isDeleted ? (
-                                                        <div className="flex items-center gap-2">
-                                                            <Trash className="h-3 w-3 opacity-50" />
-                                                            <span>{t("chat.thisMessageWasDeleted")}</span>
-                                                        </div>
-                                                    ) : (
-                                                        <>
-                                                            {msg.attachmentUrl && (
-                                                                <div className="mb-2">
-                                                                    {msg.attachmentType?.startsWith('image/') ? (
-                                                                        <div className="relative group/img">
-                                                                            <img
-                                                                                src={getAttachmentUrl(msg.attachmentUrl)}
-                                                                                alt="attachment"
-                                                                                className="rounded-lg max-h-48 object-cover bg-black/10 cursor-pointer hover:opacity-90 transition-opacity"
-                                                                                onClick={() => {
-                                                                                    setViewerImageUrl(getAttachmentUrl(msg.attachmentUrl));
-                                                                                    setImageViewerOpen(true);
-                                                                                }}
-                                                                            />
-                                                                            <button
-                                                                                onClick={(e) => {
-                                                                                    e.stopPropagation();
-                                                                                    handleDownloadFile(getAttachmentUrl(msg.attachmentUrl));
-                                                                                }}
-                                                                                className="absolute top-2 right-2 p-2 bg-black/50 hover:bg-black/70 rounded-lg opacity-0 group-hover/img:opacity-100 transition-opacity"
-                                                                            >
-                                                                                <Download className="h-4 w-4 text-white" />
-                                                                            </button>
-                                                                        </div>
-                                                                    ) : msg.attachmentType?.startsWith('video/') ? (
-                                                                        <div className="relative">
-                                                                            <video
-                                                                                src={getAttachmentUrl(msg.attachmentUrl)}
-                                                                                controls
-                                                                                className="rounded-lg max-h-64 w-full bg-black"
-                                                                            />
-                                                                            <button
-                                                                                onClick={() => handleDownloadFile(getAttachmentUrl(msg.attachmentUrl))}
-                                                                                className="absolute top-2 right-2 p-2 bg-black/50 hover:bg-black/70 rounded-lg"
-                                                                            >
-                                                                                <Download className="h-4 w-4 text-white" />
-                                                                            </button>
-                                                                        </div>
-                                                                    ) : (
-                                                                        <button
-                                                                            onClick={() => handleDownloadFile(getAttachmentUrl(msg.attachmentUrl))}
-                                                                            className={`flex items-center gap-2 p-2 rounded-lg w-full ${isMe ? 'bg-brand-green-700/50' : 'bg-gray-100'} hover:opacity-80 transition-opacity`}
-                                                                        >
-                                                                            <File className="h-4 w-4" />
-                                                                            <span className="truncate max-w-[150px] underline">{t("chat.downloadFile")}</span>
-                                                                            <Download className="h-4 w-4 ml-auto" />
-                                                                        </button>
-                                                                    )}
-                                                                </div>
-                                                            )}
-                                                            {msg.content}
-
-                                                            {/* Message Actions */}
-                                                            {isMe && !msg.isDeleted && (
-                                                                <div className={`absolute top-0 ${isMe ? '-left-14 md:-left-16' : '-right-14 md:-right-16'} hidden group-hover/msg:flex gap-1 bg-white shadow-md rounded-lg p-1 border border-gray-100`}>
-                                                                    <button
-                                                                        onClick={() => {
-                                                                            setEditingMessageId(msg.id);
-                                                                            setNewMessage(msg.content);
-                                                                        }}
-                                                                        className="p-1 hover:bg-gray-100 rounded text-gray-600"
-                                                                        title={t("common.edit2")}
-                                                                    >
-                                                                        <Edit className="h-3 w-3" />
-                                                                    </button>
-                                                                    <button
-                                                                        onClick={() => handleDeleteMessage(msg.id)}
-                                                                        className="p-1 hover:bg-red-50 rounded text-red-600"
-                                                                        title={t("common.delete")}
-                                                                    >
-                                                                        <Trash className="h-3 w-3" />
-                                                                    </button>
-                                                                </div>
-                                                            )}
-                                                        </>
-                                                    )}
-                                                </div>
-                                                <p className={`text-[10px] text-gray-400 ${isMe ? 'text-right' : 'text-left'}`}>
-                                                    {new Date(msg.createdAt).toTimeString().slice(0, 5)}
-                                                    {msg.updatedAt && msg.updatedAt !== msg.createdAt && <span className="ml-1 italic">{t("chat.edited")}</span>}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                                <div ref={messagesEndRef} />
-                            </div>
-
-                            {/* Input */}
-                            <div className="p-3 md:p-4 bg-white border-t border-gray-200">
-                                {editingMessageId && (
-                                    <div className="flex items-center justify-between text-[10px] md:text-xs text-gray-500 mb-2 px-2">
-                                        <span>{t("chat.editingMessage")}</span>
-                                        <button onClick={() => { setEditingMessageId(null); setNewMessage(""); }} className="hover:text-gray-700">{t("common.cancel")}</button>
-                                    </div>
-                                )}
-                                <form onSubmit={(e) => handleSendMessage(e)} className="flex gap-2 items-center">
-                                    <input
-                                        type="file"
-                                        ref={fileInputRef}
-                                        className="hidden"
-                                        onChange={handleUploadFile}
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => fileInputRef.current?.click()}
-                                        className="p-2 md:p-3 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-xl transition-all shrink-0"
-                                        title={t("chat.attachFile")}
-                                    >
-                                        <Paperclip className="h-5 w-5" />
-                                    </button>
-                                    <div className="flex-1 bg-gray-100 rounded-xl px-3 py-1.5 md:px-4 md:py-2 focus-within:ring-0 focus-within:bg-gray-100 transition-all border border-transparent">
-                                        <input
-                                            value={newMessage}
-                                            onChange={e => setNewMessage(e.target.value)}
-                                            placeholder={t("chat.writeAMessage")}
-                                            className="w-full bg-transparent border-none focus:ring-0 focus:outline-none text-xs md:text-sm py-1 ring-0 outline-none placeholder:text-gray-500 text-gray-900"
-                                        />
-                                    </div>
-                                    <button
-                                        type="submit"
-                                        disabled={!newMessage.trim()}
-                                        className="p-2 md:p-3 bg-brand-green-600 text-white rounded-xl hover:bg-brand-green-700 disabled:opacity-50 shadow-md shadow-brand-green-600/20 shrink-0"
-                                    >
-                                        {editingMessageId ? <Edit className="h-5 w-5" /> : <Send className="h-5 w-5" />}
-                                    </button>
-                                </form>
-                            </div>
-                        </>
-                    ) : (
-                        <div className="flex-1 flex flex-col items-center justify-center text-gray-400 p-8">
-                            <div className="w-16 h-16 md:w-24 md:h-24 bg-gray-50 rounded-full flex items-center justify-center mb-4 md:mb-6">
-                                <MessageSquare className="h-8 w-8 md:h-12 md:w-12 text-gray-300" />
-                            </div>
-                            <h3 className="text-lg md:text-xl font-bold text-gray-900 mb-2">{t("chat.messages3")}</h3>
-                            <p className="max-w-xs md:max-w-md text-center text-xs md:text-sm text-gray-500">
-                                {t("chat.chooseAConversationOrStartA")}
-                            </p>
-                            <button
-                                onClick={openNewChatModal}
-                                className="mt-6 md:mt-8 px-5 py-2.5 md:px-6 md:py-3 bg-brand-green-600 text-white rounded-xl font-medium hover:bg-brand-green-700 transition-all shadow-lg"
-                            >
-                                {t("chat.startAConversation")}
-                            </button>
-                        </div>
-                    )}
-                </div>
-
-                {/* New Chat Modal */}
-                {isNewChatModalOpen && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-                        <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
-                            <div className="px-6 py-4 border-b border-gray-100">
-                                <h3 className="text-lg font-bold text-gray-900">{t("chat.newMessage")}</h3>
-                                <p className="text-sm text-gray-500">{t("chat.chooseWhoToWriteTo")}</p>
-                            </div>
-                            <div className="p-4 max-h-[50vh] overflow-y-auto">
-                                <div className="mb-4">
-                                    <input
-                                        placeholder={t("chat.searchPeople")}
-                                        value={searchQuery}
-                                        onChange={e => setSearchQuery(e.target.value)}
-                                        className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-brand-green-500"
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    {availableUsers
-                                        .filter(u => `${u.firstName} ${u.lastName}`.toLowerCase().includes(searchQuery.toLowerCase()))
-                                        .map(u => (
-                                            <label key={u.id} className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-lg cursor-pointer transition-colors">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={selectedUserIds.includes(u.id)}
-                                                    onChange={() => toggleUserSelection(u.id)}
-                                                    className="w-4 h-4 text-brand-green-600 rounded border-gray-300"
-                                                />
-                                                <div className="h-8 w-8 rounded-full bg-brand-green-100 flex items-center justify-center text-xs font-bold text-brand-green-700">
-                                                    {u.firstName[0]}{u.lastName[0]}
-                                                </div>
-                                                <div className="min-w-0">
-                                                    <div className="text-sm font-medium text-gray-900 truncate">{u.firstName} {u.lastName}</div>
-                                                    <div className="text-xs text-gray-500 truncate">{tEnum("role", u.role)}</div>
-                                                </div>
-                                            </label>
-                                        ))}
-                                </div>
-                            </div>
-                            <div className="p-4 border-t border-gray-100 flex justify-end gap-3 bg-gray-50/50">
-                                <button
-                                    onClick={() => setIsNewChatModalOpen(false)}
-                                    className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 rounded-lg"
-                                >
-                                    {t("common.cancel")}
-                                </button>
-                                <button
-                                    onClick={handleCreateConversation}
-                                    disabled={selectedUserIds.length === 0}
-                                    className="px-6 py-2 text-sm font-medium text-white bg-brand-green-600 hover:bg-brand-green-700 rounded-lg shadow-md"
-                                >
-                                    {selectedUserIds.length > 1 ? t("chat.createGroup") : t("chat.startConversation")}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Group Settings Modal */}
-                {isGroupSettingsOpen && activeConversation && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-                        <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
-                            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
-                                <h3 className="text-lg font-bold text-gray-900">{t("chat.groupSettings")}</h3>
-                                <button onClick={() => setIsGroupSettingsOpen(false)} className="text-gray-400 hover:text-gray-600"><X className="h-5 w-5" /></button>
-                            </div>
-                            <div className="p-6">
-                                <div className="mb-6">
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">{t("chat.groupName")}</label>
-                                    <div className="flex gap-2">
-                                        <input
-                                            value={groupName}
-                                            onChange={e => setGroupName(e.target.value)}
-                                            className="flex-1 px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm"
-                                        />
-                                        <button
-                                            onClick={handleUpdateGroup}
-                                            className="px-4 py-2 bg-brand-green-600 text-white rounded-lg hover:bg-brand-green-700"
-                                        >
-                                            {t("chat.save")}
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <div className="flex justify-between items-center mb-3">
-                                        <h4 className="text-sm font-medium text-gray-700">{t("chat.members", { 0: activeConversation.participants.length })}</h4>
-                                        <button
-                                            onClick={() => {
-                                                setIsGroupSettingsOpen(false);
-                                                const loadUsers = async () => {
-                                                    try {
-                                                        const res = await api.get('/users/directory');
-                                                        const currentIds = activeConversation.participants.map(p => p.user.id);
-                                                        const others = res.data.filter((u: User) => !currentIds.includes(u.id));
-                                                        setAvailableUsers(others);
-                                                        setIsAddMemberOpen(true);
-                                                    } catch (err) {
-                                                        addToast(t("chat.theListOfPeopleCouldNot"), "error");
-                                                    }
-                                                };
-                                                loadUsers();
-                                            }}
-                                            className="text-xs text-brand-green-600 hover:text-brand-green-700 flex items-center gap-1 font-medium"
-                                        >
-                                            <UserPlus className="h-3 w-3" /> {t("chat.addPeople")}
-                                        </button>
-                                    </div>
-                                    <div className="space-y-2 max-h-[30vh] overflow-y-auto">
-                                        {activeConversation.participants.map(p => (
-                                            <div key={p.user.id} className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="h-8 w-8 rounded-full bg-gray-200 flex items-center justify-center text-xs font-bold text-gray-600">
-                                                        {p.user.firstName[0]}
-                                                    </div>
-                                                    <div className="min-w-0">
-                                                        <p className="text-sm font-medium text-gray-900 truncate">{p.user.firstName} {p.user.lastName}</p>
-                                                        <p className="text-[10px] text-gray-400 truncate">{tEnum("role", p.user.role)}</p>
-                                                    </div>
-                                                </div>
-                                                {p.user.id !== user.id && (
-                                                    <button
-                                                        onClick={() => handleRemoveMember(p.user.id)}
-                                                        className="p-1 text-gray-400 hover:text-red-600"
-                                                    >
-                                                        <Trash className="h-4 w-4" />
-                                                    </button>
-                                                )}
-                                            </div>
-                                        ))}
-                                    </div>
-
-                                    <div className="mt-6 pt-4 border-t border-gray-100 flex justify-center">
-                                        <button
-                                            onClick={() => { setIsGroupSettingsOpen(false); handleDeleteConversation(); }}
-                                            className="flex items-center gap-2 text-red-600 hover:text-red-700 font-medium text-sm px-4 py-2 hover:bg-red-50 rounded-lg transition-colors"
-                                        >
-                                            <Trash className="h-4 w-4" /> {t("chat.deleteGroup")}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Add Member Modal */}
-                {isAddMemberOpen && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
-                        <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
-                            <div className="px-6 py-4 border-b border-gray-100">
-                                <h3 className="text-lg font-bold text-gray-900">{t("chat.addPeople2")}</h3>
-                            </div>
-                            <div className="p-4 max-h-[50vh] overflow-y-auto">
-                                {availableUsers.length === 0 ? (
-                                    <p className="text-center text-gray-500 py-4 text-sm">{t("chat.thereIsNobodyElseToAdd")}</p>
-                                ) : (
-                                    availableUsers.map(u => (
-                                        <label key={u.id} className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-lg cursor-pointer">
-                                            <input
-                                                type="checkbox"
-                                                checked={selectedUserIds.includes(u.id)}
-                                                onChange={() => toggleUserSelection(u.id)}
-                                                className="w-4 h-4 text-brand-green-600 rounded border-gray-300"
-                                            />
-                                            <div className="h-8 w-8 rounded-full bg-brand-green-100 flex items-center justify-center text-xs font-bold text-brand-green-700">
-                                                {u.firstName[0]}{u.lastName[0]}
-                                            </div>
-                                            <div className="min-w-0">
-                                                <div className="text-sm font-medium text-gray-900 truncate">{u.firstName} {u.lastName}</div>
-                                                <div className="text-xs text-gray-500 truncate">{tEnum("role", u.role)}</div>
-                                            </div>
-                                        </label>
-                                    ))
-                                )}
-                            </div>
-                            <div className="p-4 border-t border-gray-100 flex justify-end gap-3 bg-gray-50/50">
-                                <button
-                                    onClick={() => { setIsAddMemberOpen(false); setSelectedUserIds([]); }}
-                                    className="px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 rounded-lg"
-                                >
-                                    {t("common.cancel")}
-                                </button>
-                                <button
-                                    onClick={handleAddMembers}
-                                    disabled={selectedUserIds.length === 0}
-                                    className="px-6 py-2 text-sm font-medium text-white bg-brand-green-600 hover:bg-brand-green-700 rounded-lg shadow-md"
-                                >
-                                    {t("chat.addPeople2")}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Delete Confirmation Modal */}
-                {deleteConfirmOpen && (
-                    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4">
-                        <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden text-center p-6">
-                            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                                <Trash className="h-6 w-6 text-red-600" />
-                            </div>
-                            <h3 className="text-lg font-bold text-gray-900 mb-2">{t("chat.confirmDeletion")}</h3>
-                            <p className="text-sm text-gray-500 mb-6">
-                                {deleteTarget?.type === "message" ? t("chat.deleteThisMessageThisCannotBe") : t("chat.deleteThisConversationAndAllIts")}
-                            </p>
-                            <div className="flex gap-3">
-                                <button
-                                    onClick={() => { setDeleteConfirmOpen(false); setDeleteTarget(null); }}
-                                    className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
-                                >
-                                    {t("common.cancel")}
-                                </button>
-                                <button
-                                    onClick={confirmDelete}
-                                    className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors shadow-lg shadow-red-600/20"
-                                >
-                                    {t("common.delete")}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                {/* Image Viewer Modal */}
-                {imageViewerOpen && (
-                    <div
-                        className="fixed inset-0 z-[120] flex items-center justify-center bg-black/90 p-4"
-                        onClick={() => setImageViewerOpen(false)}
+  return (
+    <AppShell
+      title={t("chat.messages")}
+      actions={
+        <Button icon={<Plus className="h-4 w-4" />} onClick={() => openPicker("new")}>
+          {t("chat.newConversation")}
+        </Button>
+      }
+    >
+      <div className="flex h-[calc(100dvh-11rem)] min-h-[28rem] overflow-hidden rounded-panel border border-line bg-surface">
+        {/* Conversations */}
+        <aside className={cn("w-full flex-col border-r border-line md:flex md:w-80", activeId ? "hidden" : "flex")}>
+          <div className="border-b border-line p-3">
+            <SearchInput value={filter} onChange={setFilter} placeholder={t("chat.searchConversations")} />
+          </div>
+          <ul className="scrollbar-thin flex-1 overflow-y-auto">
+            {!shown.length ? (
+              <li className="px-4 py-10 text-center text-base text-ink-2">{filter ? t("common.noResults") : t("chat.noConversationsYet")}</li>
+            ) : (
+              shown.map((c) => {
+                const last = c.messages?.[c.messages.length - 1];
+                const on = c.id === activeId;
+                return (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      onClick={() => setActiveId(c.id)}
+                      aria-current={on || undefined}
+                      className={cn(
+                        "flex w-full items-start gap-3 border-l-2 px-4 py-3 text-left transition-colors",
+                        on ? "border-l-brand bg-brand-tint" : "border-l-transparent hover:bg-paper",
+                      )}
                     >
-                        <button
-                            onClick={() => setImageViewerOpen(false)}
-                            className="absolute top-4 right-4 p-2 bg-white/10 hover:bg-white/20 rounded-full transition-colors z-10"
-                        >
-                            <X className="h-6 w-6 text-white" />
-                        </button>
-                        <button
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                handleDownloadFile(viewerImageUrl);
-                            }}
-                            className="absolute top-4 left-4 p-2 bg-white/10 hover:bg-white/20 rounded-full transition-colors z-10"
-                        >
-                            <Download className="h-6 w-6 text-white" />
-                        </button>
-                        <img
-                            src={viewerImageUrl}
-                            alt={t("chat.fullSize")}
-                            className="max-w-full max-h-full object-contain animate-in zoom-in-95"
-                            onClick={(e) => e.stopPropagation()}
-                        />
-                    </div>
-                )}
+                      <Avatar name={nameOf(c)} size="md" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span className="truncate font-medium text-ink">{nameOf(c)}</span>
+                          {last && <span className="shrink-0 text-sm text-ink-3">{sameDay(last.createdAt, new Date().toISOString()) ? time(last.createdAt) : fmtDate(last.createdAt)}</span>}
+                        </span>
+                        <span className="block truncate text-sm text-ink-2">
+                          {last ? (last.isDeleted ? t("chat.thisMessageWasDeleted") : last.content || t("chat.attachment")) : t("chat.noMessagesYet")}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        </aside>
+
+        {/* Open conversation */}
+        <section className={cn("min-w-0 flex-1 flex-col", activeId ? "flex" : "hidden md:flex")}>
+          {!active ? (
+            <div className="flex flex-1 items-center justify-center p-6">
+              <EmptyState
+                icon={<MessageSquare />}
+                title={t("chat.messages3")}
+                description={t("chat.chooseAConversationOrStartA")}
+                action={<Button icon={<Plus className="h-4 w-4" />} onClick={() => openPicker("new")}>{t("chat.startAConversation")}</Button>}
+              />
             </div>
-        </AppShell>
-    );
+          ) : (
+            <>
+              <header className="flex h-16 items-center gap-3 border-b border-line px-4">
+                <IconButton label={t("chat.backToConversations")} className="md:hidden" onClick={() => setActiveId(null)}>
+                  <ArrowLeft className="h-4 w-4" />
+                </IconButton>
+                <Avatar name={nameOf(active)} size="md" />
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate font-medium text-ink">{nameOf(active)}</h2>
+                  {active.isGroup && <p className="text-sm text-ink-2">{t("chat.members", { 0: active.participants.length })}</p>}
+                </div>
+                {active.isGroup ? (
+                  <IconButton
+                    label={t("chat.groupSettings")}
+                    onClick={() => {
+                      setGroupName(active.name ?? "");
+                      setGroupOpen(true);
+                    }}
+                  >
+                    <Settings2 className="h-4 w-4" />
+                  </IconButton>
+                ) : (
+                  <IconButton label={t("chat.deleteConversation")} tone="danger" onClick={() => setToDelete({ kind: "conversation", id: active.id })}>
+                    <Trash2 className="h-4 w-4" />
+                  </IconButton>
+                )}
+              </header>
+
+              <div className="scrollbar-thin flex-1 overflow-y-auto bg-paper/60 px-4 py-5">
+                <ol className="flex flex-col gap-1.5">
+                  {messages.map((m, i) => {
+                    const mine = m.sender?.id === user.id;
+                    const prev = messages[i - 1];
+                    const newDay = !prev || !sameDay(prev.createdAt, m.createdAt);
+                    const firstOfRun = newDay || prev.sender?.id !== m.sender?.id;
+                    const url = m.attachmentUrl ? fileUrl(m.attachmentUrl) : "";
+                    return (
+                      <li key={m.id} className="flex flex-col">
+                        {newDay && <div className="my-3 text-center text-sm text-ink-3">{fmtDate(m.createdAt)}</div>}
+                        <div className={cn("group flex items-end gap-2", mine && "flex-row-reverse", firstOfRun && i > 0 && "mt-2")}>
+                          <div className="w-7 shrink-0">{firstOfRun && !mine && <Avatar name={fullName(m.sender)} size="sm" />}</div>
+                          <div className={cn("flex max-w-[78%] flex-col md:max-w-[62%]", mine ? "items-end" : "items-start")}>
+                            {firstOfRun && !mine && active.isGroup && <span className="mb-0.5 px-1 text-sm text-ink-2">{m.sender.firstName}</span>}
+                            <div
+                              className={cn(
+                                "rounded-panel px-3 py-2 text-base",
+                                m.isDeleted ? "border border-line bg-surface italic text-ink-3" : mine ? "bg-brand text-white" : "border border-line bg-surface text-ink",
+                              )}
+                            >
+                              {m.isDeleted ? (
+                                t("chat.thisMessageWasDeleted")
+                              ) : (
+                                <>
+                                  {url &&
+                                    (m.attachmentType?.startsWith("image/") ? (
+                                      <button type="button" onClick={() => setViewer(url)} className="mb-1 block">
+                                        <img src={url} alt={t("chat.fullSize")} className="max-h-56 rounded-control object-cover" />
+                                      </button>
+                                    ) : m.attachmentType?.startsWith("video/") ? (
+                                      <video src={url} controls className="mb-1 max-h-64 w-full rounded-control bg-ink" />
+                                    ) : (
+                                      <a href={url} download className={cn("mb-1 flex items-center gap-2 underline-offset-2 hover:underline", mine ? "text-white" : "text-brand")}>
+                                        <FileText className="h-4 w-4" aria-hidden />
+                                        {t("chat.downloadFile")}
+                                      </a>
+                                    ))}
+                                  {m.content && <p className="whitespace-pre-wrap break-words">{m.content}</p>}
+                                </>
+                              )}
+                            </div>
+                            <span className="mt-0.5 px-1 text-sm text-ink-3">
+                              {time(m.createdAt)}
+                              {m.updatedAt && m.updatedAt !== m.createdAt && !m.isDeleted && `, ${t("chat.edited")}`}
+                            </span>
+                          </div>
+                          {mine && !m.isDeleted && (
+                            <div className="flex gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                              {m.content && (
+                                <IconButton
+                                  label={t("common.edit2")}
+                                  size="sm"
+                                  onClick={() => {
+                                    setEditingId(m.id);
+                                    setDraft(m.content);
+                                  }}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </IconButton>
+                              )}
+                              <IconButton label={t("common.delete")} size="sm" tone="danger" onClick={() => setToDelete({ kind: "message", id: m.id })}>
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </IconButton>
+                            </div>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+                <div ref={endRef} />
+              </div>
+
+              <form onSubmit={send} className="border-t border-line p-3">
+                {editingId && (
+                  <div className="mb-2 flex items-center justify-between px-1 text-sm text-ink-2">
+                    <span>{t("chat.editingMessage")}</span>
+                    <button
+                      type="button"
+                      className="text-brand hover:underline"
+                      onClick={() => {
+                        setEditingId(null);
+                        setDraft("");
+                      }}
+                    >
+                      {t("common.cancel")}
+                    </button>
+                  </div>
+                )}
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    className="hidden"
+                    aria-label={t("chat.attachFile")}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (f) upload(f);
+                    }}
+                  />
+                  {!editingId && (
+                    <IconButton label={t("chat.attachFile")} onClick={() => fileInput.current?.click()}>
+                      <Paperclip className="h-4 w-4" />
+                    </IconButton>
+                  )}
+                  <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t("chat.writeAMessage")} aria-label={t("chat.writeAMessage")} className="flex-1" autoComplete="off" />
+                  <Button type="submit" disabled={!draft.trim()} loading={sending} icon={editingId ? <Pencil className="h-4 w-4" /> : <Send className="h-4 w-4" />}>
+                    {editingId ? t("common.save") : t("chat.send")}
+                  </Button>
+                </div>
+              </form>
+            </>
+          )}
+        </section>
+      </div>
+
+      <Modal
+        open={!!picker}
+        onClose={() => setPicker(null)}
+        title={picker === "add" ? t("chat.addPeople2") : t("chat.newMessage")}
+        description={picker === "new" ? t("chat.chooseWhoToWriteTo") : undefined}
+        onSubmit={confirmPicker}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setPicker(null)}>{t("common.cancel")}</Button>
+            <Button type="submit" disabled={!selected.length}>
+              {picker === "add" ? t("chat.addPeople2") : selected.length > 1 ? t("chat.createGroup") : t("chat.startConversation")}
+            </Button>
+          </>
+        }
+      >
+        <PeoplePicker people={people} selected={selected} onToggle={(id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))} />
+      </Modal>
+
+      <Modal
+        open={groupOpen && !!active}
+        onClose={() => setGroupOpen(false)}
+        title={t("chat.groupSettings")}
+        footer={
+          <>
+            <Button variant="danger" icon={<Trash2 className="h-4 w-4" />} onClick={() => active && setToDelete({ kind: "conversation", id: active.id })} className="mr-auto">
+              {t("chat.deleteGroup")}
+            </Button>
+            <Button variant="secondary" onClick={() => setGroupOpen(false)}>{t("common.close")}</Button>
+          </>
+        }
+      >
+        {active && (
+          <div className="flex flex-col gap-5">
+            <div className="flex items-end gap-2">
+              <Field label={t("chat.groupName")} className="flex-1">
+                <Input value={groupName} onChange={(e) => setGroupName(e.target.value)} />
+              </Field>
+              <Button variant="secondary" onClick={renameGroup} disabled={!groupName.trim() || groupName.trim() === active.name}>{t("chat.save")}</Button>
+            </div>
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-medium text-ink-2">{t("chat.members", { 0: active.participants.length })}</span>
+                <Button variant="ghost" size="sm" icon={<UserPlus className="h-4 w-4" />} onClick={() => openPicker("add")}>{t("chat.addPeople")}</Button>
+              </div>
+              <ul className="divide-y divide-line-soft rounded-panel border border-line">
+                {active.participants.map((p) => (
+                  <li key={p.user.id} className="flex items-center gap-3 px-4 py-2.5">
+                    <Avatar name={fullName(p.user)} size="sm" />
+                    <span className="flex-1 text-base">{fullName(p.user)}{p.user.id === user.id && <span className="text-ink-3"> ({t("chat.you")})</span>}</span>
+                    {p.user.id !== user.id && (
+                      <IconButton label={t("chat.removeFromGroup")} size="sm" tone="danger" onClick={() => removeMember(p.user.id)}>
+                        <UserMinus className="h-4 w-4" />
+                      </IconButton>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={!!toDelete}
+        title={t("chat.confirmDeletion")}
+        message={toDelete?.kind === "message" ? t("chat.deleteThisMessageThisCannotBe") : t("chat.deleteThisConversationAndAllIts")}
+        confirmLabel={t("common.delete")}
+        onConfirm={confirmDelete}
+        onCancel={() => setToDelete(null)}
+      />
+
+      <Modal
+        open={!!viewer}
+        onClose={() => setViewer(null)}
+        title={t("chat.fullSize")}
+        size="lg"
+        footer={
+          viewer && (
+            <a href={viewer} download className="inline-flex items-center gap-2 text-base text-brand hover:underline">
+              <Download className="h-4 w-4" aria-hidden />
+              {t("chat.downloadFile")}
+            </a>
+          )
+        }
+      >
+        {viewer && <img src={viewer} alt={t("chat.fullSize")} className="mx-auto max-h-[70vh] rounded-control object-contain" />}
+      </Modal>
+    </AppShell>
+  );
 }

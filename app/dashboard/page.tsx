@@ -2,20 +2,13 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { Loading } from "@/components/ui";
 
-export default function DashboardPage() {
+/** Old address of the dashboard: sends people on to the current one. */
+export default function DashboardRedirect() {
   const router = useRouter();
-
   useEffect(() => {
     router.replace("/epr-dashboard");
   }, [router]);
-
-  return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="animate-pulse flex flex-col items-center">
-        <div className="h-12 w-12 bg-gray-200 rounded-full mb-4"></div>
-        <div className="h-4 w-32 bg-gray-200 rounded"></div>
-      </div>
-    </div>
-  );
+  return <Loading />;
 }
