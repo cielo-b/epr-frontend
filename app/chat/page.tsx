@@ -380,7 +380,7 @@ export default function ChatPage() {
                             <div
                               className={cn(
                                 "rounded-panel px-3 py-2 text-base",
-                                m.isDeleted ? "border border-line bg-surface italic text-ink-3" : mine ? "bg-brand text-white" : "border border-line bg-surface text-ink",
+                                m.isDeleted ? "border border-line bg-surface italic text-ink-3" : mine ? "bg-brand text-on-brand" : "border border-line bg-surface text-ink",
                               )}
                             >
                               {m.isDeleted ? (
@@ -395,7 +395,7 @@ export default function ChatPage() {
                                     ) : m.attachmentType?.startsWith("video/") ? (
                                       <video src={url} controls className="mb-1 max-h-64 w-full rounded-control bg-ink" />
                                     ) : (
-                                      <a href={url} download className={cn("mb-1 flex items-center gap-2 underline-offset-2 hover:underline", mine ? "text-white" : "text-brand")}>
+                                      <a href={url} download className={cn("mb-1 flex items-center gap-2 underline-offset-2 hover:underline", mine ? "text-on-brand" : "text-brand")}>
                                         <FileText className="h-4 w-4" aria-hidden />
                                         {t("chat.downloadFile")}
                                       </a>

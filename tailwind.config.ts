@@ -6,45 +6,37 @@ import type { Config } from "tailwindcss";
  * below exist so charts and rare cases still have a consistent palette.
  */
 const config: Config = {
+  // Dark mode follows the class on <html>, set from the reader's choice (lib/theme.ts).
+  darkMode: "class",
   content: [
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
     extend: {
+      // Every colour is a CSS variable (app/globals.css) with a light and a dark value,
+      // taken from EPR's logo: the green of the map, the black outline, the blue figure.
       colors: {
-        paper: "#F5F6F4",
-        surface: "#FFFFFF",
-        ink: {
-          DEFAULT: "#1A221E",
-          2: "#55615B",
-          3: "#84908A",
-        },
-        line: {
-          DEFAULT: "#DCE1DD",
-          soft: "#ECEFEC",
-        },
+        paper: "rgb(var(--c-paper) / <alpha-value>)",
+        surface: "rgb(var(--c-surface) / <alpha-value>)",
+        ink: { DEFAULT: "rgb(var(--c-ink) / <alpha-value>)", 2: "rgb(var(--c-ink-2) / <alpha-value>)", 3: "rgb(var(--c-ink-3) / <alpha-value>)" },
+        line: { DEFAULT: "rgb(var(--c-line) / <alpha-value>)", soft: "rgb(var(--c-line-soft) / <alpha-value>)" },
         brand: {
-          DEFAULT: "#0F5132",
-          hover: "#0B3F27",
-          tint: "#E8F1EC",
-          50: "#F1F7F3",
-          100: "#E8F1EC",
-          200: "#C9DFD2",
-          300: "#9CC4AD",
-          400: "#5E9C7A",
-          500: "#2E7552",
-          600: "#0F5132",
-          700: "#0B3F27",
-          800: "#082F1D",
-          900: "#052013",
+          DEFAULT: "rgb(var(--c-brand) / <alpha-value>)",
+          hover: "rgb(var(--c-brand-hover) / <alpha-value>)",
+          tint: "rgb(var(--c-brand-tint) / <alpha-value>)",
+          50: "rgb(var(--c-brand-50) / <alpha-value>)",
+          200: "rgb(var(--c-brand-200) / <alpha-value>)",
+          500: "rgb(var(--c-brand-500) / <alpha-value>)",
         },
-        gold: {
-          DEFAULT: "#B07D1C",
-          tint: "#F7EEDB",
-        },
-        warn: { DEFAULT: "#8A5A00", tint: "#FBF1DC" },
-        bad: { DEFAULT: "#A8271B", hover: "#8C1F15", tint: "#FBEAE8" },
+        // Text and icons on a brand or danger fill (white in light mode, dark in dark mode).
+        "on-brand": "rgb(var(--c-on-brand) / <alpha-value>)",
+        "on-bad": "rgb(var(--c-on-bad) / <alpha-value>)",
+        // The bright green of the logo: marks and accents only, never text.
+        leaf: "rgb(var(--c-leaf) / <alpha-value>)",
+        gold: { DEFAULT: "rgb(var(--c-gold) / <alpha-value>)", tint: "rgb(var(--c-gold-tint) / <alpha-value>)", ink: "rgb(var(--c-gold-ink) / <alpha-value>)" },
+        warn: { DEFAULT: "rgb(var(--c-warn) / <alpha-value>)", tint: "rgb(var(--c-warn-tint) / <alpha-value>)" },
+        bad: { DEFAULT: "rgb(var(--c-bad) / <alpha-value>)", hover: "rgb(var(--c-bad-hover) / <alpha-value>)", tint: "rgb(var(--c-bad-tint) / <alpha-value>)" },
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
@@ -66,7 +58,7 @@ const config: Config = {
         dialog: "12px",
       },
       boxShadow: {
-        pop: "0 12px 32px -8px rgba(16, 32, 24, 0.22), 0 2px 6px rgba(16, 32, 24, 0.08)",
+        pop: "0 12px 32px -8px rgb(var(--c-shadow) / 0.22), 0 2px 6px rgb(var(--c-shadow) / 0.08)",
       },
     },
   },

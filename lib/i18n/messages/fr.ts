@@ -1635,4 +1635,12 @@ export const fr: Catalog<typeof en> = {
     searchHint: "Rechercher un numéro, un nom ou un détail",
     lawNote: "Selon la loi n° 058/2021 sur les données personnelles, les membres peuvent voir, corriger ou demander l'effacement de ce que l'Église détient sur eux. Les demandes d'effacement des registres (baptême, mariage) se règlent en général en limitant leur usage, car les registres doivent être conservés.",
   },
+  theme: {
+    title: "Apparence",
+    light: "Clair",
+    dark: "Sombre",
+    system: "Comme l'appareil",
+    useDark: "Passer en mode sombre",
+    useLight: "Passer en mode clair",
+  },
 };

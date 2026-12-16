@@ -12,10 +12,10 @@ const base =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-brand text-white hover:bg-brand-hover",
+  primary: "bg-brand text-on-brand hover:bg-brand-hover",
   secondary: "border border-line bg-surface text-ink hover:border-ink-3 hover:bg-paper",
   ghost: "text-ink-2 hover:bg-line-soft hover:text-ink",
-  danger: "bg-bad text-white hover:bg-bad-hover",
+  danger: "bg-bad text-on-bad hover:bg-bad-hover",
 };
 
 const sizes: Record<Size, string> = {

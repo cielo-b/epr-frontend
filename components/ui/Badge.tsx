@@ -9,7 +9,7 @@ const tones: Record<Tone, string> = {
   ok: "bg-brand-tint text-brand",
   warn: "bg-warn-tint text-warn",
   bad: "bg-bad-tint text-bad",
-  gold: "bg-gold-tint text-[#7A560F]",
+  gold: "bg-gold-tint text-gold-ink",
 };
 
 /** Short status or category label. Sentence case, never all caps. */

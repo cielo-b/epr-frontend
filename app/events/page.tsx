@@ -252,7 +252,7 @@ export default function EventsPage() {
           return (
             <div key={d} className="group min-h-24 border-b border-r border-line-soft p-1.5">
               <div className="mb-1 flex items-center justify-between">
-                <span className={cn("figures flex h-6 w-6 items-center justify-center rounded-full text-sm", isToday ? "bg-brand text-white" : "text-ink-2")}>
+                <span className={cn("figures flex h-6 w-6 items-center justify-center rounded-full text-sm", isToday ? "bg-brand text-on-brand" : "text-ink-2")}>
                   {d}
                 </span>
                 {can("CREATE") && (

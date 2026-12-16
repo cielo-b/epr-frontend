@@ -50,7 +50,7 @@ export function NotificationBell() {
             <IconButton label={t("notifications.viewNotifications")} onClick={() => setIsOpen(!isOpen)} aria-expanded={isOpen} className="relative">
                 <Bell className="h-5 w-5" />
                 {unreadCount > 0 && (
-                    <span className="figures absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-bad px-1 text-xs font-medium text-white">
+                    <span className="figures absolute right-1 top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-bad px-1 text-xs font-medium text-on-bad">
                         {unreadCount > 9 ? "9+" : unreadCount}
                     </span>
                 )}

@@ -17,7 +17,8 @@ export interface MonthRow {
  * colour-blind separation, contrast on white): the brand green and gold are too dark
  * and too close for marks, so the chart uses lighter steps of the same two hues.
  */
-const SERIES = { income: "#3A8F62", expense: "#C08A24" } as const;
+// Theme colours, so the chart follows light and dark mode.
+const SERIES = { income: "rgb(var(--c-brand-500))", expense: "rgb(var(--c-gold))" } as const;
 
 const label = (iso: string) => {
   const d = new Date(iso);
@@ -78,10 +79,10 @@ export function MoneyChart({ rows }: { rows: MonthRow[] }) {
         <div className="h-64" role="img" aria-label={t("dashboard.incomeAndSpendingByMonth")}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={rows} barGap={2} barCategoryGap="24%" margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-              <CartesianGrid vertical={false} stroke="#ECEFEC" />
-              <XAxis dataKey="month" tickFormatter={label} tickLine={false} axisLine={{ stroke: "#DCE1DD" }} tick={{ fill: "#55615B", fontSize: 12 }} />
-              <YAxis tickFormatter={compact} tickLine={false} axisLine={false} width={44} tick={{ fill: "#55615B", fontSize: 12 }} />
-              <Tooltip content={<Tip />} cursor={{ fill: "#F5F6F4" }} />
+              <CartesianGrid vertical={false} stroke="rgb(var(--c-line-soft))" />
+              <XAxis dataKey="month" tickFormatter={label} tickLine={false} axisLine={{ stroke: "rgb(var(--c-line))" }} tick={{ fill: "rgb(var(--c-ink-2))", fontSize: 12 }} />
+              <YAxis tickFormatter={compact} tickLine={false} axisLine={false} width={44} tick={{ fill: "rgb(var(--c-ink-2))", fontSize: 12 }} />
+              <Tooltip content={<Tip />} cursor={{ fill: "rgb(var(--c-paper))" }} />
               <Bar dataKey="income" fill={SERIES.income} radius={[4, 4, 0, 0]} maxBarSize={24} />
               <Bar dataKey="expense" fill={SERIES.expense} radius={[4, 4, 0, 0]} maxBarSize={24} />
             </BarChart>

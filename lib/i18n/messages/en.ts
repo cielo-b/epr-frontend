@@ -1633,4 +1633,12 @@ export const en = {
     searchHint: "Search number, name or details",
     lawNote: "Under Law No. 058/2021 on personal data, members may see, correct or ask to delete what the church holds about them. Requests that ask to delete church registers (baptism, marriage) are usually answered by limiting their use, since the registers must be kept.",
   },
+  theme: {
+    title: "Appearance",
+    light: "Light",
+    dark: "Dark",
+    system: "Same as device",
+    useDark: "Use dark mode",
+    useLight: "Use light mode",
+  },
 };

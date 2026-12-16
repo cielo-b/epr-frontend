@@ -5,6 +5,68 @@
 /* EPR design system: tokens live in tailwind.config.ts, components in components/ui. */
 
 @layer base {
+    /* Colour tokens as R G B, so Tailwind can add opacity (bg-brand/10). Light first, then dark. */
+    :root {
+        --c-paper: 244 246 243;
+        --c-surface: 255 255 255;
+        --c-ink: 24 33 28;
+        --c-ink-2: 82 95 87;
+        --c-ink-3: 101 113 106;
+        --c-line: 220 225 221;
+        --c-line-soft: 236 239 236;
+        --c-brand: 22 122 58;
+        --c-brand-hover: 16 96 48;
+        --c-brand-tint: 229 243 233;
+        --c-brand-50: 241 248 243;
+        --c-brand-200: 194 227 204;
+        --c-brand-500: 36 153 74;
+        --c-on-brand: 255 255 255;
+        --c-on-bad: 255 255 255;
+        --c-leaf: 36 177 75;
+        --c-gold: 147 101 15;
+        --c-gold-tint: 247 238 219;
+        --c-gold-ink: 122 86 15;
+        --c-warn: 138 90 0;
+        --c-warn-tint: 251 241 220;
+        --c-bad: 168 39 27;
+        --c-bad-hover: 140 31 21;
+        --c-bad-tint: 251 234 232;
+        --c-shadow: 16 32 24;
+        color-scheme: light;
+    }
+
+    /* Dark colours are for the screen only: a printout is always dark ink on white. */
+    @media screen {
+        .dark {
+            --c-paper: 14 19 17;
+            --c-surface: 22 29 25;
+            --c-ink: 228 235 230;
+            --c-ink-2: 168 180 173;
+            --c-ink-3: 135 147 140;
+            --c-line: 43 53 48;
+            --c-line-soft: 32 40 36;
+            --c-brand: 76 196 110;
+            --c-brand-hover: 107 208 136;
+            --c-brand-tint: 22 48 31;
+            --c-brand-50: 19 38 26;
+            --c-brand-200: 31 74 45;
+            --c-brand-500: 63 174 95;
+            --c-on-brand: 7 33 15;
+            --c-on-bad: 42 12 8;
+            --c-leaf: 60 203 100;
+            --c-gold: 217 164 65;
+            --c-gold-tint: 51 40 15;
+            --c-gold-ink: 232 194 122;
+            --c-warn: 224 169 58;
+            --c-warn-tint: 51 39 14;
+            --c-bad: 242 118 106;
+            --c-bad-hover: 245 154 144;
+            --c-bad-tint: 58 26 23;
+            --c-shadow: 0 0 0;
+            color-scheme: dark;
+        }
+    }
+
     html {
         -webkit-text-size-adjust: 100%;
     }
@@ -38,30 +100,30 @@
      * Used only at the top of the sidebar and on the sign-in page.
      */
     .imigongo {
-        background-color: #0F5132;
+        background-color: #167A3A;
         background-image:
             linear-gradient(135deg, #B07D1C 25%, transparent 25%),
             linear-gradient(225deg, #B07D1C 25%, transparent 25%),
-            linear-gradient(315deg, #0B3F27 25%, transparent 25%),
-            linear-gradient(45deg, #0B3F27 25%, transparent 25%);
+            linear-gradient(315deg, #106030 25%, transparent 25%),
+            linear-gradient(45deg, #106030 25%, transparent 25%);
         background-size: 16px 16px;
         background-position: 0 0, 0 0, 8px -8px, 8px -8px;
     }
 
     .imigongo-lg {
-        background-color: #0F5132;
+        background-color: #167A3A;
         background-image:
             linear-gradient(135deg, rgba(176, 125, 28, 0.28) 25%, transparent 25%),
             linear-gradient(225deg, rgba(176, 125, 28, 0.28) 25%, transparent 25%),
-            linear-gradient(315deg, #0B3F27 25%, transparent 25%),
-            linear-gradient(45deg, #0B3F27 25%, transparent 25%);
+            linear-gradient(315deg, #106030 25%, transparent 25%),
+            linear-gradient(45deg, #106030 25%, transparent 25%);
         background-size: 72px 72px;
         background-position: 0 0, 0 0, 36px -36px, 36px -36px;
     }
 
     .scrollbar-thin {
         scrollbar-width: thin;
-        scrollbar-color: #DCE1DD transparent;
+        scrollbar-color: rgb(var(--c-line)) transparent;
     }
 }
 

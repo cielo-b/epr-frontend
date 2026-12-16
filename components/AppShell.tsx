@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -37,6 +36,8 @@ import {
 import { t, tEnum } from "@/lib/i18n";
 import { authService } from "@/lib/auth";
 import { NotificationBell } from "./NotificationBell";
+import { Logo } from "./Logo";
+import { ThemeChoices, ThemeToggle } from "./ThemeSwitcher";
 import { NotificationPermissionBanner, NotificationToggle } from "./NotificationPermission";
 import LanguageSwitcher from "./LanguageSwitcher";
 import { Avatar, IconButton, cn } from "./ui";
@@ -210,7 +211,7 @@ export function AppShell({
 
   return (
     <div className="flex h-screen overflow-hidden bg-paper">
-      {sidebarOpen && <div className="fixed inset-0 z-40 bg-ink/40 md:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />}
+      {sidebarOpen && <div className="fixed inset-0 z-40 bg-ink/40 dark:bg-black/60 md:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />}
 
       <aside
         aria-label={t("nav.main")}
@@ -221,12 +222,8 @@ export function AppShell({
       >
         <div className="imigongo h-2 shrink-0" aria-hidden />
         <div className="flex h-16 shrink-0 items-center justify-between gap-2 px-5">
-          <Link href="/epr-dashboard" className="flex min-w-0 items-center gap-3">
-            <Image src="/img/logo.png" alt="" width={36} height={36} className="h-9 w-9 shrink-0 object-contain" />
-            <span className="min-w-0 leading-tight">
-              <span className="block font-serif text-md font-semibold text-ink">EPR</span>
-              <span className="block truncate text-sm text-ink-2">{t("shell.churchName")}</span>
-            </span>
+          <Link href="/epr-dashboard" className="flex min-w-0 items-center" aria-label={t("shell.churchName")}>
+            <Logo alt={t("shell.churchName")} className="h-11" />
           </Link>
           <IconButton label={t("common.close")} size="sm" className="md:hidden" onClick={() => setSidebarOpen(false)}>
             <X className="h-4 w-4" />
@@ -298,6 +295,7 @@ export function AppShell({
 
           <div className="relative flex items-center gap-1" ref={menuRef}>
             <LanguageSwitcher className="mr-2 hidden sm:flex" />
+            <ThemeToggle className="hidden sm:inline-flex" />
             <NotificationBell />
             <button
               type="button"
@@ -326,6 +324,9 @@ export function AppShell({
                 )}
                 <div className="px-4 py-2 sm:hidden">
                   <LanguageSwitcher />
+                </div>
+                <div className="border-t border-line-soft px-4 py-3">
+                  <ThemeChoices />
                 </div>
                 <div className="border-t border-line-soft px-4 py-2">
                   <NotificationToggle />

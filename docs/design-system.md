@@ -11,17 +11,25 @@ How the EPR screens are built. Every page uses the pieces in `components/ui` (im
 - **No gradients, no blur, no glow.** Only pop-ups (menus, dialogs, toasts, tooltips) cast a shadow (`shadow-pop`).
 - **Three languages.** Every visible string goes through `t()`. `fr` and `rw` are typed against `en`, so a missing key fails `tsc`.
 
-## Tokens (`tailwind.config.ts`)
+## Tokens (`tailwind.config.ts`, values in `app/globals.css`)
 
-| Token | Value | Use |
+Each colour is a CSS variable with a light and a dark value, taken from EPR's logo (the green map, the black outline). Use the token names and dark mode comes for free; never write a fixed colour such as `text-white` or a hex code.
+
+| Token | Light / dark | Use |
 |---|---|---|
-| `paper` | `#F5F6F4` | Page background, table hover |
-| `surface` | `#FFFFFF` | Panels, dialogs, inputs |
-| `ink` / `ink-2` / `ink-3` | `#1A221E` / `#55615B` / `#84908A` | Text: main, secondary, faint |
-| `line` / `line-soft` | `#DCE1DD` / `#ECEFEC` | Borders, row dividers |
-| `brand` (+ `hover`, `tint`) | `#0F5132` | Primary buttons, links, current item |
-| `gold` | `#B07D1C` | Imigongo pattern only |
+| `paper` | `#F4F6F3` / `#0E1311` | Page background, table hover |
+| `surface` | `#FFFFFF` / `#161D19` | Panels, dialogs, inputs |
+| `ink` / `ink-2` / `ink-3` | `#18211C` `#525F57` `#65716A` / `#E4EBE6` `#A8B4AD` `#87938C` | Text: main, secondary, faint |
+| `line` / `line-soft` | `#DCE1DD` `#ECEFEC` / `#2B3530` `#202824` | Borders, row dividers |
+| `brand` (+ `hover`, `tint`) | `#167A3A` / `#4CC46E` | Primary buttons, links, current item |
+| `on-brand`, `on-bad` | white / near-black | Text on a `brand` or `bad` fill |
+| `leaf` | `#24B14B` | The logo's bright green: marks only, never text |
+| `gold` (+ `tint`, `ink`) | `#93650F` / `#D9A441` | Imigongo pattern, the gold badge |
 | `warn`, `bad` (+ `tint`) | | Status only, always with words |
+
+**Logo.** `<Logo>` shows `public/epr/logo.png`, or `logo-dark.png` (light lettering) in dark mode. The favicon is `public/epr/icon.png`.
+
+**Dark mode.** The reader picks light, dark or same as the device in the account menu (or the sun/moon button); it is kept on the device (`lib/theme.ts`). Printing always uses the light colours.
 
 **Type.** IBM Plex Sans for the interface and IBM Plex Serif for page titles and big figures (`font-serif`). The sizes are 12 / 13 / 14 / 16 / 20 / 24 / 30 px (`xs` to `2xl`). Body text is `text-base` (14px), and nothing is smaller than 12px. Use `figures` for tabular numbers.
 

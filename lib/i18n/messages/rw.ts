@@ -1635,4 +1635,12 @@ export const rw: Catalog<typeof en> = {
     searchHint: "Shakisha nomero, izina cyangwa ibisobanuro",
     lawNote: "Itegeko n° 058/2021 ku makuru bwite riha abakristo uburenganzira bwo kubona, gukosora cyangwa gusaba gusiba amakuru itorero ribafiteho. Ibyifuzo byo gusiba ibitabo by'itorero (batisimu, ubukwe) akenshi bisubizwa no kugabanya ikoreshwa ryayo, kuko ibyo bitabo bigomba kubikwa.",
   },
+  theme: {
+    title: "Uko bigaragara",
+    light: "Urumuri",
+    dark: "Umwijima",
+    system: "Nk'igikoresho",
+    useDark: "Koresha amabara yijimye",
+    useLight: "Koresha amabara yera",
+  },
 };

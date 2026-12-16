@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans, IBM_Plex_Serif } from "next/font/google";
 import "./globals.css";
 import { ToastProvider } from "@/components/ToastProvider";
 import { NotificationsProvider } from "@/lib/notifications-context";
 import { I18nProvider } from "@/lib/i18n";
+import { THEME_BOOT } from "@/lib/theme";
 
 const plexSans = IBM_Plex_Sans({
   subsets: ["latin", "latin-ext"],
@@ -24,15 +25,15 @@ export const metadata: Metadata = {
   // Shown before the page picks the reader's language (which then sets document.title itself).
   title: "EPR",
   description: "Itorero Peresibiteriyeni mu Rwanda · Église Presbytérienne au Rwanda · Presbyterian Church in Rwanda",
-  icons: {
-    icon: '/img/logo.png',
-    shortcut: '/img/logo.png',
-    apple: '/img/logo.png',
-    other: {
-      rel: 'apple-touch-icon-precomposed',
-      url: '/img/logo.png',
-    },
-  },
+  // EPR's mark: the map of Rwanda and the cross.
+  icons: { icon: "/epr/icon.png", shortcut: "/epr/icon.png", apple: "/epr/icon.png" },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#161D19" },
+  ],
 };
 
 export default function RootLayout({
@@ -41,7 +42,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    // The theme class is set by THEME_BOOT before React loads, so React must not complain about it.
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+      </head>
       <body className={`${plexSans.variable} ${plexSerif.variable}`}>
         <I18nProvider>
           <ToastProvider>
