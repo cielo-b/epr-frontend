@@ -27,6 +27,7 @@ import {
   X,
   Globe,
   Landmark,
+  FolderOpen,
   FileBarChart,
   Contact,
 } from "lucide-react";
@@ -60,6 +61,7 @@ const NAV: { group?: string; items: NavItem[] }[] = [
       { label: "common.dashboard", href: "/epr-dashboard", icon: <LayoutDashboard className={icon} /> },
       { label: "myRecord.title", href: "/my-church", member: true, icon: <Contact className={icon} /> },
       { label: "shell.messages", href: "/chat", icon: <MessageSquare className={icon} /> },
+      { label: "drive.title", href: "/documents", icon: <FolderOpen className={icon} /> },
     ],
   },
   {
