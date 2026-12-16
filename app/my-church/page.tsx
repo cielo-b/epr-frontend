@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FileDown, FileText, Contact, Pencil, Printer } from "lucide-react";
+import { FileDown, FileText, Contact, Coins, Pencil, Printer } from "lucide-react";
+import { GiveDialog } from "@/components/finance/GiveDialog";
 import { AppShell } from "@/components/AppShell";
 import { useToast } from "@/components/ToastProvider";
 import {
@@ -47,6 +48,11 @@ export default function MyChurchPage() {
   const [form, setForm] = useState<Contact | null>(null);
   const [saving, setSaving] = useState(false);
   const [statement, setStatement] = useState<Statement | null>(null);
+  const [giving, setGiving] = useState<{ enabled: boolean; test: boolean } | null>(null);
+  const [giveOpen, setGiveOpen] = useState(false);
+  useEffect(() => {
+    api.get("/me/member/giving").then((r) => setGiving(r.data)).catch(() => setGiving(null));
+  }, []);
 
   const load = useCallback(() => {
     api.get<Record>("/me/member").then((r) => setData(r.data)).catch(() => setMissing(true));
@@ -159,7 +165,12 @@ export default function MyChurchPage() {
             </Table>
           </Panel>
 
-          <Panel flush title={t("myRecord.giving")} description={t("myRecord.givingHint")}>
+          <Panel
+            flush
+            title={t("myRecord.giving")}
+            description={t("myRecord.givingHint")}
+            actions={giving?.enabled && <Button icon={<Coins className="h-4 w-4" />} onClick={() => setGiveOpen(true)}>{t("give.title")}</Button>}
+          >
             <Table label={t("myRecord.giving")}>
               <THead>
                 <Th>{t("myRecord.year")}</Th>
@@ -299,6 +310,7 @@ export default function MyChurchPage() {
           </div>
         )}
       </Modal>
+      <GiveDialog open={giveOpen} mode="self" defaultPhone={m?.phone ?? ""} test={giving?.test} onClose={() => setGiveOpen(false)} onDone={load} />
     </AppShell>
   );
 }

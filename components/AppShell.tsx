@@ -28,6 +28,9 @@ import {
   Globe,
   Landmark,
   FolderOpen,
+  Smartphone,
+  PiggyBank,
+  ArrowUpRight,
   FileBarChart,
   Contact,
 } from "lucide-react";
@@ -82,6 +85,9 @@ const NAV: { group?: string; items: NavItem[] }[] = [
     items: [
       { label: "common.offeringsAndContributions", href: "/contributions", perm: ["CONTRIBUTIONS", "VIEW"], icon: <Coins className={icon} /> },
       { label: "common.expenses", href: "/expenses", perm: ["EXPENSES", "VIEW"], icon: <Receipt className={icon} /> },
+      { label: "payments.title", href: "/payments", perm: ["CONTRIBUTIONS", "VIEW"], icon: <Smartphone className={icon} /> },
+      { label: "budgets.title", href: "/budgets", perm: ["CONTRIBUTIONS", "VIEW"], icon: <PiggyBank className={icon} /> },
+      { label: "remit.title", href: "/remittances", perm: ["CONTRIBUTIONS", "VIEW"], icon: <ArrowUpRight className={icon} /> },
       { label: "reports.title", href: "/reports", anyPerm: [["CONTRIBUTIONS", "VIEW"], ["MEMBERS", "VIEW"], ["SACRAMENTS", "VIEW"]], icon: <FileBarChart className={icon} /> },
     ],
   },
