@@ -27,6 +27,7 @@ import {
   X,
   Globe,
   Landmark,
+  FileBarChart,
   Contact,
 } from "lucide-react";
 import { t, tEnum } from "@/lib/i18n";
@@ -44,6 +45,8 @@ type NavItem = {
   roles?: string[];
   /** [resource, action] the user needs (from GET /permissions/me). */
   perm?: [string, string];
+  /** Shown when the user has any one of these. */
+  anyPerm?: [string, string][];
   /** Only for accounts linked to a member record. */
   member?: boolean;
 };
@@ -77,6 +80,7 @@ const NAV: { group?: string; items: NavItem[] }[] = [
     items: [
       { label: "common.offeringsAndContributions", href: "/contributions", perm: ["CONTRIBUTIONS", "VIEW"], icon: <Coins className={icon} /> },
       { label: "common.expenses", href: "/expenses", perm: ["EXPENSES", "VIEW"], icon: <Receipt className={icon} /> },
+      { label: "reports.title", href: "/reports", anyPerm: [["CONTRIBUTIONS", "VIEW"], ["MEMBERS", "VIEW"], ["SACRAMENTS", "VIEW"]], icon: <FileBarChart className={icon} /> },
     ],
   },
   {
@@ -177,7 +181,8 @@ export function AppShell({
   useEffect(() => setSidebarOpen(false), [pathname]);
 
   const visible = (item: NavItem) =>
-    (!item.roles || item.roles.includes(userRole)) && (!item.perm || authService.can(item.perm[0], item.perm[1])) && (!item.member || !!user?.memberId);
+    (!item.roles || item.roles.includes(userRole)) && (!item.perm || authService.can(item.perm[0], item.perm[1])) && (!item.member || !!user?.memberId) &&
+    (!item.anyPerm || item.anyPerm.some(([r, a]) => authService.can(r, a)));
   // The signed-in person's own pages live under /users but are not the user register.
   const ownPage = pathname.startsWith("/users/profile") || pathname.startsWith("/users/update-info") || pathname.startsWith("/users/change-password");
   const isActive = (href: string) => !ownPage && (pathname === href || pathname.startsWith(`${href}/`));

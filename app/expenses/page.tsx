@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Paperclip, Plus, Receipt, Wallet, X } from "lucide-react";
+import { Check, FileDown, Paperclip, Plus, Receipt, Wallet, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DataTransfer, RowActions } from "@/components/DataTransfer";
 import { PlaceFields, PlaceFilters } from "@/components/PlaceFields";
@@ -356,6 +356,13 @@ export default function ExpensesPage() {
                               <Wallet className="h-4 w-4" />
                             </IconButton>
                           )}
+                          <IconButton
+                            label={t("downloads.voucher")}
+                            size="sm"
+                            onClick={() => downloadFile(`/expenses/${e.id}/voucher.pdf`, `voucher-${e.voucherNumber}.pdf`).catch((err) => addToast(apiError(err), "error"))}
+                          >
+                            <FileDown className="h-4 w-4" />
+                          </IconButton>
                           {e.receiptUrl ? (
                             <IconButton label={t("expenses.viewReceipt")} size="sm" onClick={() => viewReceipt(e)}>
                               <Receipt className="h-4 w-4" />

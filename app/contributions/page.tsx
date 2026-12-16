@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Coins, Plus } from "lucide-react";
+import { Coins, FileDown, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DataTransfer, RowActions } from "@/components/DataTransfer";
 import { PlaceFields, PlaceFilters } from "@/components/PlaceFields";
@@ -9,6 +9,7 @@ import { useToast } from "@/components/ToastProvider";
 import {
   Button,
   ConfirmDialog,
+  IconButton,
   EmptyState,
   Field,
   FieldGroup,
@@ -35,6 +36,7 @@ import {
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { apiError, clean } from "@/lib/forms";
+import { downloadFile } from "@/lib/files";
 import { enumOptions, fmtDate, fmtMoney, fmtNum, t, tEnum } from "@/lib/i18n";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { usePagedList } from "@/lib/usePagedList";
@@ -307,7 +309,15 @@ export default function ContributionsPage() {
                       <RowActions
                         onEdit={can("UPDATE") ? () => openEdit(c) : undefined}
                         onDelete={can("DELETE") ? () => setToDelete(c) : undefined}
-                      />
+                      >
+                        <IconButton
+                          label={t("downloads.receipt")}
+                          size="sm"
+                          onClick={() => downloadFile(`/contributions/${c.id}/receipt.pdf`, `receipt-${c.receiptNumber}.pdf`).catch((err) => addToast(apiError(err), "error"))}
+                        >
+                          <FileDown className="h-4 w-4" />
+                        </IconButton>
+                      </RowActions>
                     </Td>
                   </Tr>
                 ))

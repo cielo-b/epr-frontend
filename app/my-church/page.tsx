@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { FileText, Contact, Pencil, Printer } from "lucide-react";
+import { FileDown, FileText, Contact, Pencil, Printer } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useToast } from "@/components/ToastProvider";
 import {
-  Badge, Button, DetailList, EmptyState, Field, FieldGroup, FieldRow, Input, Loading, Modal, Panel, TBody, THead, Table, TableState, Td, Th, statusTone,
+  Badge, Button, IconButton, DetailList, EmptyState, Field, FieldGroup, FieldRow, Input, Loading, Modal, Panel, TBody, THead, Table, TableState, Td, Th, statusTone,
 } from "@/components/ui";
 import api from "@/lib/api";
 import { apiError } from "@/lib/forms";
+import { downloadFile } from "@/lib/files";
 import { fmtDate, fmtMoney, fmtNum, t, tEnum } from "@/lib/i18n";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 
@@ -237,7 +238,16 @@ export default function MyChurchPage() {
         footer={
           <>
             <Button variant="secondary" onClick={() => setStatement(null)}>{t("common.close")}</Button>
-            <Button icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{t("myRecord.print")}</Button>
+            <Button variant="secondary" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>{t("myRecord.print")}</Button>
+            <Button
+              icon={<FileDown className="h-4 w-4" />}
+              onClick={() =>
+                statement &&
+                downloadFile(`/me/member/statement.pdf?year=${statement.year}`, `statement-${statement.year}.pdf`).catch((err) => addToast(apiError(err), "error"))
+              }
+            >
+              {t("downloads.downloadPdf")}
+            </Button>
           </>
         }
       >
@@ -257,6 +267,7 @@ export default function MyChurchPage() {
                   <th className="py-2 font-normal">{t("myRecord.receipt")}</th>
                   <th className="py-2 font-normal">{t("myRecord.kind")}</th>
                   <th className="py-2 text-right font-normal">{t("myRecord.amount")}</th>
+                  <th className="print:hidden"><span className="sr-only">{t("downloads.receipt")}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -266,11 +277,21 @@ export default function MyChurchPage() {
                     <td className="py-2">{g.receiptNumber}</td>
                     <td className="py-2">{tEnum("contributionType", g.type)}{g.fund ? `, ${g.fund}` : ""}</td>
                     <td className="py-2 text-right tabular-nums">{fmtMoney(g.amount, g.currency)}</td>
+                    <td className="w-10 py-1 text-right print:hidden">
+                      <IconButton
+                        label={t("downloads.receipt")}
+                        size="sm"
+                        onClick={() => downloadFile(`/me/member/gifts/${g.id}/receipt.pdf`, `receipt-${g.receiptNumber}.pdf`).catch((err) => addToast(apiError(err), "error"))}
+                      >
+                        <FileDown className="h-4 w-4" />
+                      </IconButton>
+                    </td>
                   </tr>
                 ))}
                 <tr className="border-t-2 border-ink font-medium">
                   <td className="py-2" colSpan={3}>{t("myRecord.total")}</td>
                   <td className="py-2 text-right tabular-nums">{fmtMoney(statement.total)}</td>
+                  <td className="print:hidden" />
                 </tr>
               </tbody>
             </table>

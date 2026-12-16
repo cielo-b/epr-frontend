@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KeyRound, Plus, Users } from "lucide-react";
+import { FileDown, KeyRound, Plus, Users } from "lucide-react";
 import { AppShell, attachmentUrl } from "@/components/AppShell";
 import { DataTransfer, RowActions } from "@/components/DataTransfer";
 import { PlaceFields, PlaceFilters } from "@/components/PlaceFields";
@@ -36,6 +36,7 @@ import {
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { ageOn, apiError, clean } from "@/lib/forms";
+import { downloadFile } from "@/lib/files";
 import { t, tEnum } from "@/lib/i18n";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { usePagedList } from "@/lib/usePagedList";
@@ -109,6 +110,9 @@ export default function MembersPage() {
   const [saving, setSaving] = useState(false);
   const [toDelete, setToDelete] = useState<Member | null>(null);
   const [toInvite, setToInvite] = useState<Member | null>(null);
+  const [statementOf, setStatementOf] = useState<Member | null>(null);
+  const [statementYear, setStatementYear] = useState(String(new Date().getFullYear()));
+  const [gettingStatement, setGettingStatement] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -321,6 +325,11 @@ export default function MembersPage() {
                         onDelete={can("DELETE") ? () => setToDelete(m) : undefined}
                         deleteLabel={t("members.remove")}
                       >
+                        {authService.can("CONTRIBUTIONS", "DOWNLOAD") && (
+                          <IconButton label={t("downloads.statement")} size="sm" onClick={() => setStatementOf(m)}>
+                            <FileDown className="h-4 w-4" />
+                          </IconButton>
+                        )}
                         {authService.can("USERS", "CREATE") && m.email && (
                           <IconButton label={t("myRecord.giveSignIn")} size="sm" onClick={() => setToInvite(m)}>
                             <KeyRound className="h-4 w-4" />
@@ -452,6 +461,40 @@ export default function MembersPage() {
         onConfirm={remove}
         onCancel={() => setToDelete(null)}
       />
+
+      <Modal
+        open={!!statementOf}
+        onClose={() => setStatementOf(null)}
+        title={t("downloads.statement")}
+        description={statementOf ? `${statementOf.firstName} ${statementOf.lastName} · ${t("downloads.statementHint")}` : undefined}
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!statementOf) return;
+          setGettingStatement(true);
+          try {
+            await downloadFile(`/contributions/statement/${statementOf.id}/pdf?year=${statementYear}`, `statement-${statementOf.membershipNumber}-${statementYear}.pdf`);
+            setStatementOf(null);
+          } catch (err) {
+            addToast(apiError(err), "error");
+          } finally {
+            setGettingStatement(false);
+          }
+        }}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setStatementOf(null)}>{t("common.discard")}</Button>
+            <Button type="submit" icon={<FileDown className="h-4 w-4" />} loading={gettingStatement}>{t("downloads.downloadPdf")}</Button>
+          </>
+        }
+      >
+        <Field label={t("downloads.year")}>
+          <Select value={statementYear} onChange={(e) => setStatementYear(e.target.value)}>
+            {Array.from({ length: 8 }, (_, i) => String(new Date().getFullYear() - i)).map((y) => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </Select>
+        </Field>
+      </Modal>
 
       <ConfirmDialog
         open={!!toInvite}
