@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install (no install scripts)
+        run: |
+          corepack enable && corepack prepare pnpm@9.15.9 --activate
+          pnpm install --frozen-lockfile --ignore-scripts
+      # Also checks French and Kinyarwanda have every English text (Catalog<typeof en>).
+      - name: Type-check
+        run: pnpm exec tsc --noEmit
+      - name: Build
+        env:
+          NEXT_PUBLIC_API_URL: https://app.example.rw/api
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: pnpm build
