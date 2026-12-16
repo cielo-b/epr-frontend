@@ -1288,4 +1288,13 @@ export const fr: Catalog<typeof en> = {
     sendInvitation: "Envoyer l’invitation",
     invitationSent: "Invitation envoyée à {0}.",
   },
+  people: {
+    chooseAccountInstead: "Choisir plutôt son compte",
+    typeInstead: "Pas encore dans le système ? Saisissez le nom",
+    noAccounts: "Aucun compte dans ce presbytère pour l’instant.",
+    nobody: "Personne",
+    searchAccount: "Rechercher son compte",
+    afterSaving: "Enregistrez d’abord le presbytère, puis choisissez son responsable parmi les comptes qui y sont rattachés.",
+    phoneHint: "Utilisé pour les SMS de l’Église.",
+  },
 };

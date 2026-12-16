@@ -1286,4 +1286,13 @@ export const en = {
     sendInvitation: "Send the invitation",
     invitationSent: "Invitation sent to {0}.",
   },
+  people: {
+    chooseAccountInstead: "Choose their account instead",
+    typeInstead: "Not in the system yet? Type the name",
+    noAccounts: "No accounts in this presbytery yet.",
+    nobody: "Nobody chosen",
+    searchAccount: "Search their account",
+    afterSaving: "Save the presbytery first, then choose its leader from the accounts placed in it.",
+    phoneHint: "Used for SMS from the church.",
+  },
 };

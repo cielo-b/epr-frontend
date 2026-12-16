@@ -5,6 +5,7 @@ import { Landmark, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { RowActions } from "@/components/DataTransfer";
 import { PlaceFields, PlaceFilters } from "@/components/PlaceFields";
+import { PersonField } from "@/components/PersonField";
 import { useToast } from "@/components/ToastProvider";
 import {
   Button, ConfirmDialog, EmptyState, Field, FieldGroup, FieldRow, Input, Modal, Pagination, Panel, SearchInput, TBody, THead, Table, TableState, Td, Th, Toolbar, Tr,
@@ -26,6 +27,7 @@ interface LocalChurch {
   sector?: string;
   cell?: string;
   village?: string;
+  leaderId?: string | null;
   leaderName?: string;
   leaderPhone?: string;
   worshipTime?: string;
@@ -33,7 +35,7 @@ interface LocalChurch {
   totalCommunities?: number;
 }
 
-const EMPTY = { name: "", parishId: "", sector: "", cell: "", village: "", leaderName: "", leaderPhone: "", worshipTime: "", seats: "" };
+const EMPTY = { name: "", parishId: "", leaderId: "", sector: "", cell: "", village: "", leaderName: "", leaderPhone: "", worshipTime: "", seats: "" };
 
 /** Local churches (chapels): the places of worship of a parish, between the parish and its communities. */
 export default function LocalChurchesPage() {
@@ -70,7 +72,7 @@ export default function LocalChurchesPage() {
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    const body = { ...clean(form), seats: form.seats ? Number(form.seats) : undefined };
+    const body = { ...clean(form), seats: form.seats ? Number(form.seats) : undefined, leaderId: form.leaderId || null };
     try {
       if (editing) await api.patch(`/local-churches/${editing.id}`, body);
       else await api.post("/local-churches", body);
@@ -202,10 +204,16 @@ export default function LocalChurchesPage() {
             </FieldRow>
           </FieldGroup>
           <FieldGroup title={t("localChurches.life")}>
-            <FieldRow>
-              <Field label={t("common.leaderSName")}><Input value={form.leaderName} onChange={set("leaderName")} /></Field>
+            <PersonField
+              key={editing?.id ?? "new"}
+              label={t("common.leaderSName")}
+              presbyteryId={formPresbytery || undefined}
+              value={{ id: form.leaderId, name: form.leaderName, phone: form.leaderPhone }}
+              onChange={(v) => setForm((f) => ({ ...f, leaderId: v.id, leaderName: v.name, leaderPhone: v.phone ?? "" }))}
+            />
+            {!form.leaderId && (
               <Field label={t("common.leaderSPhone")}><Input type="tel" value={form.leaderPhone} onChange={set("leaderPhone")} placeholder="+250 7…" /></Field>
-            </FieldRow>
+            )}
             <FieldRow>
               <Field label={t("localChurches.worshipTime")} hint={t("localChurches.worshipTimeHint")}><Input value={form.worshipTime} onChange={set("worshipTime")} /></Field>
               <Field label={t("localChurches.seats")}><Input type="number" min={0} value={form.seats} onChange={set("seats")} /></Field>

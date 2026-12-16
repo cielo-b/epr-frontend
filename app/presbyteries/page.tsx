@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Map as MapIcon, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DataTransfer, RowActions } from "@/components/DataTransfer";
+import { PersonField } from "@/components/PersonField";
 import { useToast } from "@/components/ToastProvider";
 import {
   Button,
@@ -42,6 +43,7 @@ interface Presbytery {
   description?: string;
   location?: string;
   region?: string;
+  leaderId?: string | null;
   leaderName?: string;
   leaderPhone?: string;
   leaderEmail?: string;
@@ -58,6 +60,7 @@ const EMPTY = {
   description: "",
   location: "",
   region: "",
+  leaderId: "",
   leaderName: "",
   leaderPhone: "",
   leaderEmail: "",
@@ -102,7 +105,7 @@ export default function PresbyteriesPage() {
     setSaving(true);
     try {
       if (editingId) {
-        await api.patch(`/presbyteries/${editingId}`, clean(form));
+        await api.patch(`/presbyteries/${editingId}`, { ...clean(form), leaderId: form.leaderId || null });
         addToast(t("presbyteries.presbyteryUpdated", { 0: form.name }), "success");
       } else {
         await api.post("/presbyteries", clean(form));
@@ -251,17 +254,16 @@ export default function PresbyteriesPage() {
             </Field>
           </FieldGroup>
           <FieldGroup title={t("common.leader")}>
-            <Field label={t("common.leaderSName")}>
-              <Input value={form.leaderName} onChange={set("leaderName")} placeholder={t("presbyteries.eGRevJeanMugabo")} />
-            </Field>
-            <FieldRow>
-              <Field label={t("common.leaderSPhone")}>
-                <Input type="tel" value={form.leaderPhone} onChange={set("leaderPhone")} placeholder="+250 7…" />
-              </Field>
-              <Field label={t("common.leaderSEmail")}>
-                <Input type="email" value={form.leaderEmail} onChange={set("leaderEmail")} />
-              </Field>
-            </FieldRow>
+            <PersonField
+              key={editingId ?? "new"}
+              label={t("common.leaderSName")}
+              presbyteryId={editingId ?? undefined}
+              disabledHint={editingId ? undefined : t("people.afterSaving")}
+              withContacts
+              placeholder={t("presbyteries.eGRevJeanMugabo")}
+              value={{ id: form.leaderId, name: form.leaderName, phone: form.leaderPhone, email: form.leaderEmail }}
+              onChange={(v) => setForm((f) => ({ ...f, leaderId: v.id, leaderName: v.name, leaderPhone: v.phone ?? "", leaderEmail: v.email ?? "" }))}
+            />
           </FieldGroup>
           <FieldGroup title={t("form.office")}>
             <Field label={t("common.officeAddress")}>

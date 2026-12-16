@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Church, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DataTransfer, RowActions } from "@/components/DataTransfer";
+import { PersonField } from "@/components/PersonField";
 import { useToast } from "@/components/ToastProvider";
 import {
   Button,
@@ -47,6 +48,8 @@ interface Parish {
   location?: string;
   district?: string;
   sector?: string;
+  pastorId?: string | null;
+  administratorId?: string | null;
   pastorName?: string;
   pastorEmail?: string;
   pastorPhone?: string;
@@ -74,6 +77,8 @@ const EMPTY = {
   district: "",
   sector: "",
   location: "",
+  pastorId: "",
+  administratorId: "",
   pastorName: "",
   pastorPhone: "",
   pastorEmail: "",
@@ -135,7 +140,7 @@ export default function ParishesPage() {
     setSaving(true);
     try {
       if (editingId) {
-        await api.patch(`/parishes/${editingId}`, clean(form));
+        await api.patch(`/parishes/${editingId}`, { ...clean(form), pastorId: form.pastorId || null, administratorId: form.administratorId || null });
         addToast(t("parishes.parishUpdated", { 0: form.name }), "success");
       } else {
         await api.post("/parishes", clean(form));
@@ -335,20 +340,22 @@ export default function ParishesPage() {
           </FieldGroup>
 
           <FieldGroup title={t("parishes.parishPastor")}>
-            <Field label={t("parishes.pastor")}>
-              <Input value={form.pastorName} onChange={set("pastorName")} placeholder={t("parishes.fullNameOfThePastor")} />
-            </Field>
-            <FieldRow>
-              <Field label={t("field.pastorPhone")}>
-                <Input type="tel" value={form.pastorPhone} onChange={set("pastorPhone")} placeholder="+250 7…" />
-              </Field>
-              <Field label={t("field.pastorEmail")}>
-                <Input type="email" value={form.pastorEmail} onChange={set("pastorEmail")} />
-              </Field>
-            </FieldRow>
-            <Field label={t("field.administrator")}>
-              <Input value={form.administratorName} onChange={set("administratorName")} />
-            </Field>
+            <PersonField
+              key={`pastor-${editingId ?? "new"}`}
+              label={t("parishes.pastor")}
+              presbyteryId={form.presbyteryId || undefined}
+              withContacts
+              placeholder={t("parishes.fullNameOfThePastor")}
+              value={{ id: form.pastorId, name: form.pastorName, phone: form.pastorPhone, email: form.pastorEmail }}
+              onChange={(v) => setForm((f) => ({ ...f, pastorId: v.id, pastorName: v.name, pastorPhone: v.phone ?? "", pastorEmail: v.email ?? "" }))}
+            />
+            <PersonField
+              key={`admin-${editingId ?? "new"}`}
+              label={t("field.administrator")}
+              presbyteryId={form.presbyteryId || undefined}
+              value={{ id: form.administratorId, name: form.administratorName }}
+              onChange={(v) => setForm((f) => ({ ...f, administratorId: v.id, administratorName: v.name }))}
+            />
           </FieldGroup>
 
           <FieldGroup title={t("field.contact")}>

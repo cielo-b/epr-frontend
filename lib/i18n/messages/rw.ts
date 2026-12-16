@@ -1288,4 +1288,13 @@ export const rw: Catalog<typeof en> = {
     sendInvitation: "Ohereza ubutumire",
     invitationSent: "Ubutumire bwoherejwe kuri {0}.",
   },
+  people: {
+    chooseAccountInstead: "Ahubwo hitamo konti ye",
+    typeInstead: "Ntarajya muri sisitemu? Andika izina",
+    noAccounts: "Nta konti irajya muri uru rurembo.",
+    nobody: "Nta we wahiswemo",
+    searchAccount: "Shakisha konti ye",
+    afterSaving: "Banza ubike ururembo, hanyuma uhitemo umuyobozi warwo mu makonti arurimo.",
+    phoneHint: "Ikoreshwa mu butumwa bugufi bw’itorero.",
+  },
 };

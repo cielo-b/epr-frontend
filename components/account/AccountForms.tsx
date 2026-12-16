@@ -101,7 +101,7 @@ export function ProfileSummary({ me, onChange }: { me: Me; onChange: (m: Me) => 
 export function DetailsForm({ me, onSaved }: { me: Me; onSaved?: (m: Me) => void }) {
   const { addToast } = useToast();
   const { setLang } = useI18n();
-  const [form, setForm] = useState({ firstName: me.firstName, lastName: me.lastName, preferredLanguage: me.preferredLanguage ?? "" });
+  const [form, setForm] = useState({ firstName: me.firstName, lastName: me.lastName, phone: me.phone ?? "", preferredLanguage: me.preferredLanguage ?? "" });
   const [saving, setSaving] = useState(false);
 
   const submit = async (e: React.FormEvent) => {
@@ -110,7 +110,7 @@ export function DetailsForm({ me, onSaved }: { me: Me; onSaved?: (m: Me) => void
     try {
       // The email address is changed by an administrator, not here.
       await api.patch("/users/me", clean(form));
-      const next: Me = { ...me, firstName: form.firstName, lastName: form.lastName, preferredLanguage: (form.preferredLanguage || null) as Me["preferredLanguage"] };
+      const next: Me = { ...me, firstName: form.firstName, lastName: form.lastName, phone: form.phone || null, preferredLanguage: (form.preferredLanguage || null) as Me["preferredLanguage"] };
       authService.setUser(next);
       onSaved?.(next);
       if (form.preferredLanguage) setLang(form.preferredLanguage as Lang);
@@ -145,6 +145,12 @@ export function DetailsForm({ me, onSaved }: { me: Me; onSaved?: (m: Me) => void
               ))}
             </Select>
           </Field>
+        </FieldRow>
+        <FieldRow>
+          <Field label={t("field.phone")} hint={t("people.phoneHint")}>
+            <Input type="tel" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} placeholder="+250 7…" autoComplete="tel" />
+          </Field>
+          <div />
         </FieldRow>
         <div className="flex justify-end">
           <Button type="submit" loading={saving}>{t("common.saveChanges2")}</Button>

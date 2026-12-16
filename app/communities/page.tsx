@@ -5,6 +5,7 @@ import { Plus, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { RowActions } from "@/components/DataTransfer";
 import { PlaceFields, PlaceFilters } from "@/components/PlaceFields";
+import { PersonField } from "@/components/PersonField";
 import { useToast } from "@/components/ToastProvider";
 import {
   Badge,
@@ -66,6 +67,8 @@ const EMPTY = {
   cell: "",
   village: "",
   location: "",
+  leaderId: "",
+  assistantLeaderId: "",
   leaderName: "",
   leaderPhone: "",
   leaderEmail: "",
@@ -114,7 +117,7 @@ export default function CommunitiesPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      const body = { ...clean(form), localChurchId: form.localChurchId || null };
+      const body = { ...clean(form), localChurchId: form.localChurchId || null, leaderId: form.leaderId || null, assistantLeaderId: form.assistantLeaderId || null };
       if (editingId) await api.patch(`/communities/${editingId}`, body);
       else await api.post("/communities", body);
       addToast(editingId ? t("communities.communityUpdated") : t("communities.communityAdded"), "success");
@@ -287,22 +290,21 @@ export default function CommunitiesPage() {
           </FieldGroup>
 
           <FieldGroup title={t("common.leader")}>
-            <FieldRow>
-              <Field label={t("common.leaderSName")}>
-                <Input value={form.leaderName} onChange={set("leaderName")} />
-              </Field>
-              <Field label={t("communities.assistantLeaderSName")}>
-                <Input value={form.assistantLeaderName} onChange={set("assistantLeaderName")} />
-              </Field>
-            </FieldRow>
-            <FieldRow>
-              <Field label={t("common.leaderSPhone")}>
-                <Input type="tel" value={form.leaderPhone} onChange={set("leaderPhone")} placeholder="+250 7…" />
-              </Field>
-              <Field label={t("common.leaderSEmail")}>
-                <Input type="email" value={form.leaderEmail} onChange={set("leaderEmail")} />
-              </Field>
-            </FieldRow>
+            <PersonField
+              key={`leader-${editingId ?? "new"}`}
+              label={t("common.leaderSName")}
+              presbyteryId={formPresbytery || undefined}
+              withContacts
+              value={{ id: form.leaderId, name: form.leaderName, phone: form.leaderPhone, email: form.leaderEmail }}
+              onChange={(v) => setForm((f) => ({ ...f, leaderId: v.id, leaderName: v.name, leaderPhone: v.phone ?? "", leaderEmail: v.email ?? "" }))}
+            />
+            <PersonField
+              key={`assistant-${editingId ?? "new"}`}
+              label={t("communities.assistantLeaderSName")}
+              presbyteryId={formPresbytery || undefined}
+              value={{ id: form.assistantLeaderId, name: form.assistantLeaderName }}
+              onChange={(v) => setForm((f) => ({ ...f, assistantLeaderId: v.id, assistantLeaderName: v.name }))}
+            />
           </FieldGroup>
         </div>
       </Modal>

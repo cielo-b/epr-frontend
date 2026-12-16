@@ -16,6 +16,7 @@ export interface User {
   avatarUrl?: string;
   /** Linked member record, for the self-service page. */
   memberId?: string | null;
+  phone?: string | null;
   presbyteryId?: string | null;
   parishId?: string | null;
   communityId?: string | null;

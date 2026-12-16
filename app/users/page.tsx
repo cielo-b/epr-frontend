@@ -48,6 +48,7 @@ interface Account {
   firstName: string;
   lastName: string;
   email: string;
+  phone?: string | null;
   role: string;
   isActive: boolean;
   customRoleId?: string;
@@ -73,6 +74,7 @@ const EMPTY = {
   firstName: "",
   lastName: "",
   email: "",
+  phone: "",
   role: UserRole.MEMBER as string,
   isActive: true,
   password: "",
@@ -126,6 +128,7 @@ export default function UsersPage() {
       firstName: u.firstName,
       lastName: u.lastName,
       email: u.email,
+      phone: u.phone ?? "",
       role: u.role,
       isActive: u.isActive,
       password: "",
@@ -148,6 +151,7 @@ export default function UsersPage() {
         firstName: form.firstName,
         lastName: form.lastName,
         email: form.email,
+        phone: form.phone,
         role: form.role,
         isActive: form.isActive,
         // Each role belongs to one unit of the church: send only the unit its level needs.
@@ -327,6 +331,11 @@ export default function UsersPage() {
               <Field label={t("common.email")} required>
                 <Input type="email" value={form.email} onChange={set("email")} required autoComplete="off" />
               </Field>
+              <Field label={t("field.phone")} hint={t("people.phoneHint")}>
+                <Input type="tel" value={form.phone} onChange={set("phone")} placeholder="+250 7…" />
+              </Field>
+            </FieldRow>
+            <FieldRow>
               <Field label={t("users.languageForEmails")}>
                 <Select value={form.preferredLanguage} onChange={set("preferredLanguage")}>
                   <option value="">{t("common.systemDefault")}</option>
@@ -335,6 +344,7 @@ export default function UsersPage() {
                   ))}
                 </Select>
               </Field>
+              <div />
             </FieldRow>
             <Field label={t("users.role")} required>
               <SearchSelect value={form.role} onChange={(role) => setForm((f) => ({ ...f, role }))} options={roleOptions} />
