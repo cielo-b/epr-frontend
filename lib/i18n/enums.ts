@@ -159,6 +159,7 @@ export const ENUMS: Record<string, Record<string, Tri>> = {
     AUDIT_LOGS: { en: "Activity log", fr: "Journal d’activité", rw: "Amateka y’ibikorwa" },
     SETTINGS: { en: "Settings", fr: "Paramètres", rw: "Igenamiterere" },
     WEBSITE: { en: "Website", fr: "Site web", rw: "Urubuga" },
+    MESSAGES: { en: "Announcements", fr: "Annonces", rw: "Amatangazo" },
   },
   permissionAction: {
     VIEW: { en: "View", fr: "Consulter", rw: "Kureba" },

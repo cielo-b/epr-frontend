@@ -6,7 +6,7 @@ import { GiveDialog } from "@/components/finance/GiveDialog";
 import { AppShell } from "@/components/AppShell";
 import { useToast } from "@/components/ToastProvider";
 import {
-  Badge, Button, IconButton, DetailList, EmptyState, Field, FieldGroup, FieldRow, Input, Loading, Modal, Panel, TBody, THead, Table, TableState, Td, Th, statusTone,
+  Badge, Button, Checkbox, IconButton, DetailList, EmptyState, Field, FieldGroup, FieldRow, Input, Loading, Modal, Panel, TBody, THead, Table, TableState, Td, Th, statusTone,
 } from "@/components/ui";
 import api from "@/lib/api";
 import { apiError } from "@/lib/forms";
@@ -17,6 +17,7 @@ import { useCurrentUser } from "@/lib/useCurrentUser";
 type Record = {
   member: {
     membershipNumber: string; firstName: string; middleName?: string; lastName: string; dateOfBirth?: string; gender?: string;
+    smsOptOut?: boolean;
     phone?: string; email?: string; address?: string; sector?: string; cell?: string; village?: string; maritalStatus?: string;
     occupation?: string; employer?: string; membershipDate?: string; status: string;
     baptismDate?: string; baptismParish?: string; confirmationDate?: string; confirmationParish?: string; marriageDate?: string; marriageParish?: string;
@@ -121,6 +122,20 @@ export default function MyChurchPage() {
                 { label: t("myRecord.home"), value: [m.village, m.cell, m.sector].filter(Boolean).join(", ") || m.address },
                 { label: t("myRecord.work"), value: [m.occupation, m.employer].filter(Boolean).join(", ") || null },
               ]}
+            />
+            <Checkbox
+              className="mt-4"
+              label={t("myRecord.smsOn")}
+              description={t("myRecord.smsOnHint")}
+              checked={!m.smsOptOut}
+              onChange={async (e) => {
+                try {
+                  setData((await api.patch<Record>("/me/member", { smsOptOut: !e.target.checked })).data);
+                  addToast(e.target.checked ? t("myRecord.smsResumed") : t("myRecord.smsStopped"), "success");
+                } catch (err) {
+                  addToast(apiError(err), "error");
+                }
+              }}
             />
           </Panel>
 
