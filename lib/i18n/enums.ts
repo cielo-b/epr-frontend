@@ -120,6 +120,20 @@ export const ENUMS: Record<string, Record<string, Tri>> = {
     PARISH: { en: 'Parish', fr: 'Paroisse', rw: 'Paruwasi' },
     COMMUNITY: { en: 'Community', fr: 'Communauté', rw: 'Itorero ry’ibanze' },
   },
+  dataRequestType: {
+    access: { en: 'See my data', fr: 'Voir mes données', rw: 'Kubona amakuru yanjye' },
+    correction: { en: 'Correct my data', fr: 'Corriger mes données', rw: 'Gukosora amakuru yanjye' },
+    erasure: { en: 'Delete my data', fr: 'Effacer mes données', rw: 'Gusiba amakuru yanjye' },
+    objection: { en: 'Stop a use of my data', fr: 'M’opposer à un usage de mes données', rw: 'Guhagarika ikoreshwa ry’amakuru yanjye' },
+    portability: { en: 'Get a copy to take elsewhere', fr: 'Obtenir une copie à transférer', rw: 'Guhabwa kopi yo kujyana ahandi' },
+    other: { en: 'Something else', fr: 'Autre chose', rw: 'Ikindi' },
+  },
+  dataRequestStatus: {
+    received: { en: 'Received', fr: 'Reçue', rw: 'Cyakiriwe' },
+    in_progress: { en: 'Being handled', fr: 'En cours de traitement', rw: 'Kiri kwigwa' },
+    completed: { en: 'Answered', fr: 'Traitée', rw: 'Cyasubijwe' },
+    refused: { en: 'Refused', fr: 'Refusée', rw: 'Cyanzwe' },
+  },
   role: {
     SUPERADMIN: { en: 'System administrator', fr: 'Administrateur système', rw: 'Umuyobozi mukuru wa sisitemu' },
     CHURCH_PRESIDENT: { en: 'Church President', fr: 'Président de l’Église', rw: 'Perezida w’Itorero' },

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FileDown, FileText, Contact, Coins, Pencil, Printer } from "lucide-react";
 import { GiveDialog } from "@/components/finance/GiveDialog";
+import { MyDataPanel } from "@/components/privacy/MyDataPanel";
 import { AppShell } from "@/components/AppShell";
 import { useToast } from "@/components/ToastProvider";
 import {
@@ -213,6 +214,12 @@ export default function MyChurchPage() {
               </TBody>
             </Table>
           </Panel>
+          <MyDataPanel />
+        </div>
+      )}
+      {missing && (
+        <div className="mt-6">
+          <MyDataPanel />
         </div>
       )}
 

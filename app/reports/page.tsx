@@ -5,7 +5,7 @@ import { FileSpreadsheet, FileText } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PlaceFilters } from "@/components/PlaceFields";
 import { useToast } from "@/components/ToastProvider";
-import { Button, Field, Input, Loading, Panel, Segmented, TBody, THead, Table, TableState, Td, Th, Toolbar } from "@/components/ui";
+import { Button, Field, Input, Loading, Panel, Segmented, Select, TBody, THead, Table, TableState, Td, Th, Toolbar } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { downloadFile } from "@/lib/files";
@@ -14,13 +14,14 @@ import { fmtMoney, fmtNum, t } from "@/lib/i18n";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { usePlaces } from "@/lib/usePlaces";
 
-type Kind = "finance" | "membership" | "sacraments";
+type Kind = "finance" | "membership" | "sacraments" | "annual";
 type Report = { title: string; subtitle: string; tables: { title: string; columns: { label: string; numeric?: boolean; money?: boolean }[]; rows: (string | number)[][]; total?: (string | number)[] }[] };
 
 const KINDS: { value: Kind; perm: string }[] = [
   { value: "finance", perm: "CONTRIBUTIONS" },
   { value: "membership", perm: "MEMBERS" },
   { value: "sacraments", perm: "SACRAMENTS" },
+  { value: "annual", perm: "CONTRIBUTIONS" },
 ];
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -38,10 +39,15 @@ export default function ReportsPage() {
   const user = useCurrentUser();
   const { addToast } = useToast();
   const places = usePlaces(!!user);
-  const allowed = useMemo(() => (user ? KINDS.filter((k) => authService.can(k.perm, "VIEW")) : []), [user]);
+  const allowed = useMemo(
+    () => (user ? KINDS.filter((k) => authService.can(k.perm, "VIEW") && (k.value !== "annual" || authService.can("MEMBERS", "VIEW"))) : []),
+    [user],
+  );
   const [kind, setKind] = useState<Kind>("finance");
   const [[from, to], setPeriod] = useState<[string, string]>(() => preset("thisYear"));
   const [place, setPlace] = useState({ presbyteryId: "", parishId: "" });
+  const [year, setYear] = useState(() => new Date().getFullYear() - (new Date().getMonth() < 3 ? 1 : 0));
+  const annual = kind === "annual";
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<"" | "pdf" | "xlsx">("");
@@ -51,14 +57,14 @@ export default function ReportsPage() {
   }, [allowed, kind]);
 
   const params = useMemo(() => {
-    const p = new URLSearchParams({ from, to });
+    const p = annual ? new URLSearchParams({ year: String(year) }) : new URLSearchParams({ from, to });
     if (place.presbyteryId) p.set("presbyteryId", place.presbyteryId);
     if (place.parishId) p.set("parishId", place.parishId);
     return p;
-  }, [from, to, place]);
+  }, [from, to, place, annual, year]);
 
   useEffect(() => {
-    if (!user || !allowed.some((k) => k.value === kind) || !from || !to || from > to) return;
+    if (!user || !allowed.some((k) => k.value === kind) || (!annual && (!from || !to || from > to))) return;
     let live = true;
     setLoading(true);
     api
@@ -69,12 +75,12 @@ export default function ReportsPage() {
     return () => {
       live = false;
     };
-  }, [user, kind, params, allowed, from, to, addToast]);
+  }, [user, kind, params, allowed, from, to, annual, addToast]);
 
   const download = async (format: "pdf" | "xlsx") => {
     setBusy(format);
     try {
-      await downloadFile(`/reports/${kind}?${params}&format=${format}`, `${kind}-${from}-${to}.${format}`);
+      await downloadFile(`/reports/${kind}?${params}&format=${format}`, annual ? `annual-report-${year}.${format}` : `${kind}-${from}-${to}.${format}`);
     } catch (err) {
       addToast(apiError(err), "error");
     } finally {
@@ -105,6 +111,18 @@ export default function ReportsPage() {
           <Segmented label={t("reports.which")} value={kind} onChange={setKind} items={allowed.map((k) => ({ value: k.value, label: t(`reports.${k.value}`) }))} />
           <PlaceFilters places={places} value={place} onChange={(v) => setPlace({ presbyteryId: v.presbyteryId, parishId: v.parishId })} />
         </Toolbar>
+        {annual ? (
+          <div className="flex flex-wrap items-end gap-4 border-t border-line px-5 py-4">
+            <Field label={t("reports.year")}>
+              <Select value={String(year)} onChange={(e) => setYear(Number(e.target.value))}>
+                {Array.from({ length: 8 }, (_, i) => new Date().getFullYear() - i).map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </Select>
+            </Field>
+            <p className="max-w-prose pb-2 text-sm text-ink-2">{t("reports.annualHint")}</p>
+          </div>
+        ) : (
         <div className="flex flex-wrap items-end gap-4 border-t border-line px-5 py-4">
           <Field label={t("reports.from")}>
             <Input type="date" value={from} max={to} onChange={(e) => setPeriod([e.target.value, to])} />
@@ -120,6 +138,7 @@ export default function ReportsPage() {
             ))}
           </div>
         </div>
+        )}
       </Panel>
 
       {loading && !report ? (

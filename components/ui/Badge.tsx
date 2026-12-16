@@ -27,6 +27,8 @@ const STATUS_TONE: Record<string, Tone> = {
   approved: "ok",
   paid: "ok",
   completed: "ok",
+  received: "warn",
+  refused: "bad",
   confirmed: "ok",
   success: "ok",
   in_progress: "brand",

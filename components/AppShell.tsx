@@ -33,8 +33,7 @@ import {
   PiggyBank,
   ArrowUpRight,
   FileBarChart,
-  Contact,
-} from "lucide-react";
+  Contact, Fingerprint } from "lucide-react";
 import { t, tEnum } from "@/lib/i18n";
 import { authService } from "@/lib/auth";
 import { NotificationBell } from "./NotificationBell";
@@ -98,6 +97,7 @@ const NAV: { group?: string; items: NavItem[] }[] = [
     items: [
       { label: "common.users", href: "/users", perm: ["USERS", "VIEW"], icon: <UserCog className={icon} /> },
       { label: "website.website", href: "/website", perm: ["WEBSITE", "VIEW"], icon: <Globe className={icon} /> },
+      { label: "privacy.title", href: "/data-requests", perm: ["MEMBERS", "DELETE"], icon: <Fingerprint className={icon} /> },
       { label: "shell.activityLog", href: "/admin/audit-logs", perm: ["AUDIT_LOGS", "VIEW"], icon: <History className={icon} /> },
       { label: "shell.systemAdministration", href: "/admin/dashboard", roles: ["SUPERADMIN"], icon: <ShieldCheck className={icon} /> },
       { label: "common.settings", href: "/settings", perm: ["SETTINGS", "UPDATE"], icon: <Settings className={icon} /> },
