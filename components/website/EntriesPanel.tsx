@@ -71,7 +71,7 @@ export function EntriesPanel() {
             </Button>
           )}
         </Toolbar>
-        <Table label={t(`website.kindPlural_${kind}`)}>
+        <Table phoneHide={[1, 3, 5]} label={t(`website.kindPlural_${kind}`)}>
           <THead>
             <Th className="w-24"><span className="sr-only">{t("website.mainPicture")}</span></Th>
             <Th>{t("website.title")}</Th>

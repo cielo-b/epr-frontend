@@ -155,7 +155,7 @@ export default function MyChurchPage() {
           </Panel>
 
           <Panel flush title={t("myRecord.certificates")}>
-            <Table label={t("myRecord.certificates")}>
+            <Table phoneHide={[3, 4]} label={t("myRecord.certificates")}>
               <THead>
                 <Th>{t("myRecord.sacrament")}</Th>
                 <Th>{t("myRecord.date")}</Th>

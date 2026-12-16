@@ -30,8 +30,7 @@ import {
   Th,
   Toolbar,
   Tr,
-  statusTone,
-} from "@/components/ui";
+  statusTone, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { apiError, clean } from "@/lib/forms";
@@ -243,7 +242,7 @@ export default function ClergyPage() {
               ))}
             </Select>
           </Toolbar>
-          <Table label={t("clergy.clergy")}>
+          <Table phoneHide={[2, 3, 4, 5]} label={t("clergy.clergy")}>
             <THead>
               <Th>{t("clergy.minister")}</Th>
               <Th>{t("clergy.rank")}</Th>
@@ -277,6 +276,7 @@ export default function ClergyPage() {
                     <Td>
                       <div className="font-medium">{name(c)}</div>
                       <div className="text-sm text-ink-3">{c.clergyNumber}</div>
+                      <PhoneOnly>{tEnum("clergyRank", c.rank)}</PhoneOnly>
                     </Td>
                     <Td>{tEnum("clergyRank", c.rank)}</Td>
                     <Td>

@@ -4,7 +4,7 @@ export { Button, ButtonLink, IconButton, buttonClass } from "./Button";
 export { Field, FieldRow, FieldGroup, Input, Select, Textarea, Checkbox, SearchInput } from "./Field";
 export { Modal, ConfirmDialog } from "./Modal";
 export { Panel, Toolbar, Figures, DetailList, EmptyState } from "./Surface";
-export { Table, THead, Th, TBody, Tr, Td, TableState, Pagination } from "./Table";
+export { Table, THead, Th, TBody, Tr, Td, TableState, Pagination, PhoneOnly } from "./Table";
 export { Badge, Avatar, statusTone, type Tone } from "./Badge";
 export { Tabs, Segmented } from "./Tabs";
 export { Spinner, Loading, Skeleton } from "./Spinner";

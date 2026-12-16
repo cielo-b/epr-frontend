@@ -146,7 +146,7 @@ export default function PresbyteryPage() {
             <Toolbar>
               <SearchInput value={parishes.query} onChange={parishes.setQuery} placeholder={t("list.searchParishes")} className="md:w-80" />
             </Toolbar>
-            <Table label={t("presbyteryPage.parishes")}>
+            <Table phoneHide={[2, 3, 4]} label={t("presbyteryPage.parishes")}>
               <THead>
                 <Th>{t("common.parishName")}</Th>
                 <Th>{t("parishes.pastor")}</Th>

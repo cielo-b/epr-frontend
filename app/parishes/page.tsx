@@ -29,8 +29,7 @@ import {
   Th,
   Toolbar,
   Tr,
-  Textarea,
-} from "@/components/ui";
+  Textarea, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { apiError, clean } from "@/lib/forms";
@@ -203,7 +202,7 @@ export default function ParishesPage() {
             />
           )}
         </Toolbar>
-        <Table label={t("common.parishes")}>
+        <Table phoneHide={[2, 3, 4, 5]} label={t("common.parishes")}>
           <THead>
             <Th>{t("common.parishName")}</Th>
             <Th>{t("common.presbytery")}</Th>
@@ -237,6 +236,7 @@ export default function ParishesPage() {
                   <Td>
                     <div className="font-medium">{p.name}</div>
                     <div className="text-sm text-ink-3">{p.code}</div>
+                    <PhoneOnly>{p.presbytery?.name ?? "—"}</PhoneOnly>
                     {p.kind === "sub_parish" && (
                       <div className="text-sm text-ink-2">{t("parishes.subParishOf", { 0: mothers.find((m) => m.id === p.parentParishId)?.name ?? "—" })}</div>
                     )}

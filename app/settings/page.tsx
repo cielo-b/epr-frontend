@@ -273,7 +273,7 @@ export default function SettingsPage() {
           </Panel>
         ) : tab === "roles" ? (
           <Panel flush title={t("settings.customRoles")} description={t("settings.rolesWithTheirOwnPermissionsOn")}>
-            <Table label={t("settings.customRoles")}>
+            <Table phoneHide={[2, 3, 4]} label={t("settings.customRoles")}>
               <THead>
                 <Th>{t("settings.roleName")}</Th>
                 <Th>{t("settings.level")}</Th>

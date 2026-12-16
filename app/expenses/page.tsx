@@ -31,8 +31,7 @@ import {
   Th,
   Toolbar,
   Tr,
-  statusTone,
-} from "@/components/ui";
+  statusTone, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { downloadFile } from "@/lib/files";
@@ -269,7 +268,7 @@ export default function ExpensesPage() {
               className="md:w-40"
             />
           </Toolbar>
-          <Table label={t("expenses.expenses")}>
+          <Table phoneHide={[2, 3, 4, 5, 7]} label={t("expenses.expenses")}>
             <THead>
               <Th>{t("expenses.voucherCol")}</Th>
               <Th>{t("field.date")}</Th>
@@ -303,7 +302,11 @@ export default function ExpensesPage() {
                   const own = e.requestedBy === user.id;
                   return (
                     <Tr key={e.id}>
-                      <Td className="figures text-ink-2">{e.voucherNumber}</Td>
+                      <Td className="figures text-ink-2">
+                        {e.voucherNumber}
+                        <PhoneOnly className="font-sans text-ink">{e.description}</PhoneOnly>
+                        <PhoneOnly className="font-sans"><span>{fmtDate(e.date)}</span><Badge tone={statusTone(e.status)}>{tEnum("expenseStatus", e.status)}</Badge></PhoneOnly>
+                      </Td>
                       <Td>{fmtDate(e.date)}</Td>
                       <Td>
                         <div>{e.description}</div>

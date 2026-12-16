@@ -121,6 +121,14 @@
         background-position: 0 0, 0 0, 36px -36px, 36px -36px;
     }
 
+    /* Row actions folded behind "More actions" on a phone: icon buttons become labelled rows. */
+    .phone-actions > button {
+        @apply h-10 w-full justify-start gap-3 px-3 text-base;
+    }
+    .phone-actions > button::after {
+        content: attr(aria-label);
+    }
+
     .scrollbar-thin {
         scrollbar-width: thin;
         scrollbar-color: rgb(var(--c-line)) transparent;

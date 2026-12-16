@@ -114,7 +114,7 @@ export default function AuditLogsPage() {
             className="md:w-40"
           />
         </Toolbar>
-        <Table label={t("auditLog.activityLog")}>
+        <Table phoneHide={[3, 4, 5]} label={t("auditLog.activityLog")}>
           <THead>
             <Th>{t("auditLog.when")}</Th>
             <Th>{t("auditLog.who")}</Th>
@@ -131,7 +131,7 @@ export default function AuditLogsPage() {
             ) : (
               list.items.map((log) => (
                 <Tr key={log.id}>
-                  <Td className="whitespace-nowrap text-ink-2">{fmtDate(log.timestamp, true)}</Td>
+                  <Td className="text-ink-2 sm:whitespace-nowrap">{fmtDate(log.timestamp, true)}</Td>
                   <Td>
                     <div className={log.outcome === "failure" ? "text-bad" : undefined}>{who(log)}</div>
                     {log.ipAddress && <div className="text-sm text-ink-3">{log.ipAddress}</div>}

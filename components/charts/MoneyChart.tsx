@@ -90,7 +90,7 @@ export function MoneyChart({ rows }: { rows: MonthRow[] }) {
         </div>
       ) : (
         <div className="overflow-hidden rounded-panel border border-line">
-          <Table label={t("dashboard.incomeAndSpendingByMonth")}>
+          <Table phoneHide={[4]} label={t("dashboard.incomeAndSpendingByMonth")}>
             <THead>
               <Th>{t("dashboard.month")}</Th>
               <Th align="right">{t("dashboard.received")}</Th>

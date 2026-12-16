@@ -161,7 +161,7 @@ export default function PresbyteriesPage() {
             className="md:w-80"
           />
         </Toolbar>
-        <Table label={t("presbyteries.presbyteries")}>
+        <Table phoneHide={[2, 3, 4, 5]} label={t("presbyteries.presbyteries")}>
           <THead>
             <Th>{t("presbyteries.presbyteryName")}</Th>
             <Th>{t("common.location")}</Th>

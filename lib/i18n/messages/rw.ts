@@ -114,6 +114,7 @@ export const rw: Catalog<typeof en> = {
     noResults: "Nta gihuye n’ibyo washakishije.",
     clearFilters: "Kuraho ibyo wahisemo",
     more: "Ibindi bikorwa",
+    moreActions: "Ibindi bikorwa",
   },
   shell: {
     systemAdministration: "Ubuyobozi bwa sisitemu",

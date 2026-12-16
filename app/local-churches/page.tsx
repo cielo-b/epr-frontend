@@ -8,8 +8,7 @@ import { PlaceFields, PlaceFilters } from "@/components/PlaceFields";
 import { PersonField } from "@/components/PersonField";
 import { useToast } from "@/components/ToastProvider";
 import {
-  Button, ConfirmDialog, EmptyState, Field, FieldGroup, FieldRow, Input, Modal, Pagination, Panel, SearchInput, TBody, THead, Table, TableState, Td, Th, Toolbar, Tr,
-} from "@/components/ui";
+  Button, ConfirmDialog, EmptyState, Field, FieldGroup, FieldRow, Input, Modal, Pagination, Panel, SearchInput, TBody, THead, Table, TableState, Td, Th, Toolbar, Tr, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { apiError, clean } from "@/lib/forms";
@@ -114,7 +113,7 @@ export default function LocalChurchesPage() {
           <SearchInput value={list.query} onChange={list.setQuery} placeholder={t("localChurches.search")} className="md:w-72" />
           <PlaceFilters places={places} value={place} onChange={(v) => setPlace({ presbyteryId: v.presbyteryId, parishId: v.parishId })} />
         </Toolbar>
-        <Table label={t("localChurches.title")}>
+        <Table phoneHide={[2, 3, 4, 5]} label={t("localChurches.title")}>
           <THead>
             <Th>{t("localChurches.name")}</Th>
             <Th>{t("common.parish")}</Th>
@@ -144,6 +143,7 @@ export default function LocalChurchesPage() {
                   <Td>
                     <div className="font-medium">{lc.name}</div>
                     <div className="text-sm text-ink-3">{lc.code}</div>
+                    <PhoneOnly>{lc.parish?.name ?? "—"}</PhoneOnly>
                   </Td>
                   <Td className="text-ink-2">{lc.parish?.name ?? "—"}</Td>
                   <Td>

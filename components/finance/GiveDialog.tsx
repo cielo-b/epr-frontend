@@ -115,7 +115,7 @@ export function GiveDialog({
       >
         <div className="flex items-start gap-4">
           <div className="mt-0.5 shrink-0">
-            {waiting ? <Spinner className="h-6 w-6 text-hill" /> : done ? <CheckCircle2 className="h-6 w-6 text-hill" /> : <XCircle className="h-6 w-6 text-bad" />}
+            {waiting ? <Spinner className="h-6 w-6 text-brand" /> : done ? <CheckCircle2 className="h-6 w-6 text-brand" /> : <XCircle className="h-6 w-6 text-bad" />}
           </div>
           <div className="flex flex-col gap-1">
             <p className="text-lg font-medium tabular-nums">{fmtMoney(payment.amount)}</p>

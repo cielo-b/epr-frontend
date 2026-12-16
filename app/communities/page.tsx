@@ -29,8 +29,7 @@ import {
   Th,
   Toolbar,
   Tr,
-  Textarea,
-} from "@/components/ui";
+  Textarea, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { apiError, clean } from "@/lib/forms";
@@ -166,7 +165,7 @@ export default function CommunitiesPage() {
           <SearchInput value={list.query} onChange={list.setQuery} placeholder={t("list.searchCommunities")} className="md:w-80" />
           <PlaceFilters places={places} value={place} onChange={(v) => setPlace({ presbyteryId: v.presbyteryId, parishId: v.parishId })} />
         </Toolbar>
-        <Table label={t("communities.communities")}>
+        <Table phoneHide={[2, 3, 4, 6]} label={t("communities.communities")}>
           <THead>
             <Th>{t("common.communityName")}</Th>
             <Th>{t("common.parish")}</Th>
@@ -200,6 +199,7 @@ export default function CommunitiesPage() {
                   <Td>
                     <div className="font-medium">{c.name}</div>
                     <div className="text-sm text-ink-3">{c.code}</div>
+                    <PhoneOnly>{c.parish?.name ?? "—"}</PhoneOnly>
                   </Td>
                   <Td className="text-ink-2">{c.parish?.name ?? "—"}</Td>
                   <Td>

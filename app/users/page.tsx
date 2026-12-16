@@ -31,8 +31,7 @@ import {
   Td,
   Th,
   Toolbar,
-  Tr,
-} from "@/components/ui";
+  Tr, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { apiError, clean } from "@/lib/forms";
@@ -221,7 +220,7 @@ export default function UsersPage() {
         <Toolbar>
           <SearchInput value={list.query} onChange={list.setQuery} placeholder={t("list.searchUsers")} className="md:w-80" />
         </Toolbar>
-        <Table label={t("common.users2")}>
+        <Table phoneHide={[2, 3, 4, 5]} label={t("common.users2")}>
           <THead>
             <Th>{t("users.name")}</Th>
             <Th>{t("users.role")}</Th>
@@ -249,6 +248,7 @@ export default function UsersPage() {
                         <div>
                           <div className="font-medium">{name}</div>
                           <div className="text-sm text-ink-2">{u.email}</div>
+                          <PhoneOnly>{tEnum("role", u.role)}</PhoneOnly>
                         </div>
                       </div>
                     </Td>

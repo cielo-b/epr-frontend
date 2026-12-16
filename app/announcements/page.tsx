@@ -147,7 +147,7 @@ export default function AnnouncementsPage() {
         <Toolbar>
           <SearchInput value={list.query} onChange={list.setQuery} placeholder={t("announce.search")} className="md:w-72" />
         </Toolbar>
-        <Table label={t("announce.title")}>
+        <Table phoneHide={[2, 3, 4]} label={t("announce.title")}>
           <THead>
             <Th>{t("announce.message")}</Th>
             <Th>{t("announce.to")}</Th>

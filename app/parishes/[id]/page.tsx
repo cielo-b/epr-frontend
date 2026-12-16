@@ -193,7 +193,7 @@ export default function ParishPage() {
                 <Toolbar>
                   <SearchInput value={communities.query} onChange={communities.setQuery} placeholder={t("list.searchCommunities")} className="md:w-80" />
                 </Toolbar>
-                <Table label={t("common.communities")}>
+                <Table phoneHide={[2, 3]} label={t("common.communities")}>
                   <THead>
                     <Th>{t("common.communityName")}</Th>
                     <Th>{t("common.leader")}</Th>
@@ -230,7 +230,7 @@ export default function ParishPage() {
                 <Toolbar>
                   <SearchInput value={members.query} onChange={members.setQuery} placeholder={t("list.searchMembers")} className="md:w-80" />
                 </Toolbar>
-                <Table label={t("detail.members")}>
+                <Table phoneHide={[2, 3]} label={t("detail.members")}>
                   <THead>
                     <Th>{t("members.member")}</Th>
                     <Th>{t("common.community")}</Th>

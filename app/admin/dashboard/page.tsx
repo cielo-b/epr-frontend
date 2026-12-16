@@ -130,7 +130,7 @@ export default function AdminDashboardPage() {
             title={t("adminDashboard.latestAccounts")}
             actions={<ButtonLink href="/users" size="sm">{t("adminDashboard.allAccounts")}</ButtonLink>}
           >
-            <Table label={t("adminDashboard.latestAccounts")}>
+            <Table phoneHide={[3]} label={t("adminDashboard.latestAccounts")}>
               <THead>
                 <Th>{t("users.name")}</Th>
                 <Th>{t("users.role")}</Th>

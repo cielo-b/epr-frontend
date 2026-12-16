@@ -95,7 +95,7 @@ export function MessagesPanel() {
             </Button>
           )}
         </Toolbar>
-        <Table label={t("website.messages")}>
+        <Table phoneHide={type === "contact" ? [1, 3] : [1]} label={t("website.messages")}>
           <THead>
             <Th>{t("website.received")}</Th>
             <Th>{type === "contact" ? t("website.from") : t("website.email")}</Th>

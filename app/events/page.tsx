@@ -34,8 +34,7 @@ import {
   Toolbar,
   Tr,
   cn,
-  statusTone,
-} from "@/components/ui";
+  statusTone, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { apiError, clean } from "@/lib/forms";
@@ -326,7 +325,7 @@ export default function EventsPage() {
               ))}
             </Select>
           </Toolbar>
-          <Table label={t("events.events")}>
+          <Table phoneHide={[2, 3, 4, 5, 6]} label={t("events.events")}>
             <THead>
               <Th>{t("events.event")}</Th>
               <Th>{t("field.date")}</Th>
@@ -360,6 +359,7 @@ export default function EventsPage() {
                     <Td>
                       <div className="font-medium">{e.title}</div>
                       <div className="text-sm text-ink-2">{tEnum("eventType", e.type)}</div>
+                      <PhoneOnly><span>{fmtDate(e.startDate)} {time(e.startDate)}</span><Badge tone={statusTone(e.status)}>{tEnum("eventStatus", e.status)}</Badge></PhoneOnly>
                     </Td>
                     <Td>
                       <div>{fmtDate(e.startDate)}</div>

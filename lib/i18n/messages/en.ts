@@ -112,6 +112,7 @@ export const en = {
     noResults: "Nothing matches your search.",
     clearFilters: "Clear filters",
     more: "More actions",
+    moreActions: "More actions",
   },
   shell: {
     systemAdministration: "System administration",

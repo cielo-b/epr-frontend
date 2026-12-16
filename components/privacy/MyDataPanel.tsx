@@ -71,7 +71,7 @@ export function MyDataPanel() {
         </>
       }
     >
-      <Table label={t("privacy.mine")}>
+      <Table phoneHide={[2, 3, 4]} label={t("privacy.mine")}>
         <THead>
           <Th>{t("privacy.code")}</Th>
           <Th>{t("privacy.type")}</Th>

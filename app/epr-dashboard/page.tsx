@@ -141,7 +141,7 @@ export default function DashboardPage() {
           </div>
 
           <Panel flush title={t("dashboard.byPresbytery")}>
-            <Table label={t("dashboard.byPresbytery")}>
+            <Table phoneHide={[2, 3]} label={t("dashboard.byPresbytery")}>
               <THead>
                 <Th>{t("common.presbytery")}</Th>
                 <Th align="right">{t("common.parishes")}</Th>

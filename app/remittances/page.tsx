@@ -5,8 +5,7 @@ import { Check, Percent, Send, Trash2, AlertTriangle } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useToast } from "@/components/ToastProvider";
 import {
-  Badge, Button, Checkbox, ConfirmDialog, EmptyState, Field, FieldRow, IconButton, Input, Modal, Notice, Panel, Select, TBody, THead, Table, TableState, Td, Textarea, Th, Tr,
-} from "@/components/ui";
+  Badge, Button, Checkbox, ConfirmDialog, EmptyState, Field, FieldRow, IconButton, Input, Modal, Notice, Panel, Select, TBody, THead, Table, TableState, Td, Textarea, Th, Tr, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { apiError } from "@/lib/forms";
@@ -80,7 +79,7 @@ export default function RemittancesPage() {
       title={kind === "parish" ? t("remit.parishes") : t("remit.presbyteries")}
       description={kind === "parish" ? t("remit.parishesHint", { 0: data?.rates.parishRate ?? 0 }) : t("remit.presbyteriesHint", { 0: data?.rates.presbyteryRate ?? 0 })}
     >
-      <Table label={kind === "parish" ? t("remit.parishes") : t("remit.presbyteries")}>
+      <Table phoneHide={kind === "presbytery" ? [2, 3, 4, 5, 6] : [2, 3, 4, 5]} label={kind === "parish" ? t("remit.parishes") : t("remit.presbyteries")}>
         <THead>
           <Th>{kind === "parish" ? t("common.parish") : t("common.presbytery")}</Th>
           <Th align="right">{t("remit.income")}</Th>
@@ -100,6 +99,7 @@ export default function RemittancesPage() {
                 <Td>
                   <div className="font-medium">{kind === "presbytery" ? t("finance.presbyteryOffice", { 0: o.name }) : o.name}</div>
                   {o.presbytery && <div className="text-sm text-ink-2">{o.presbytery}</div>}
+                  <PhoneOnly>{t("remit.balance")}: <span className="tabular-nums text-ink">{fmtMoney(o.balance)}</span></PhoneOnly>
                 </Td>
                 <Td align="right" className="tabular-nums text-ink-2">{fmtMoney(o.income)}</Td>
                 {kind === "presbytery" && <Td align="right" className="tabular-nums text-ink-2">{fmtMoney(o.received)}</Td>}
@@ -159,7 +159,7 @@ export default function RemittancesPage() {
         {(!data || data.parishes.length > 0) && owedTable(data?.parishes ?? [], "parish")}
 
         <Panel flush title={t("remit.history")}>
-          <Table label={t("remit.history")}>
+          <Table phoneHide={[2, 3, 5, 6]} label={t("remit.history")}>
             <THead>
               <Th>{t("remit.reference")}</Th>
               <Th>{t("remit.from")}</Th>
@@ -177,7 +177,11 @@ export default function RemittancesPage() {
               ) : (
                 history.map((r) => (
                   <Tr key={r.id}>
-                    <Td className="font-medium tabular-nums">{r.code}</Td>
+                    <Td className="font-medium tabular-nums">
+                      {r.code}
+                      <PhoneOnly className="font-normal">{r.parish?.name ?? t("finance.presbyteryOffice", { 0: r.presbytery?.name ?? "" })}, {monthName(r.month)} {r.year}</PhoneOnly>
+                      <PhoneOnly className="font-normal"><Badge tone={TONE[r.status]}>{t(`remit.st${r.status[0].toUpperCase()}${r.status.slice(1)}`)}</Badge></PhoneOnly>
+                    </Td>
                     <Td>
                       <div>{r.parish?.name ?? t("finance.presbyteryOffice", { 0: r.presbytery?.name ?? "" })}</div>
                       <div className="text-sm text-ink-2">{r.parishId ? t("remit.toPresbytery", { 0: r.presbytery?.name ?? "" }) : t("remit.toSynod")}</div>

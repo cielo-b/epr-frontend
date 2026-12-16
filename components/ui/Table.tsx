@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode, TdHTMLAttributes, ThHTMLAttributes } from "react";
+import { useId, type ReactNode, type TdHTMLAttributes, type ThHTMLAttributes } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { t, fmtNum } from "@/lib/i18n";
 import { cn } from "./cn";
@@ -11,10 +11,29 @@ import { Spinner } from "./Spinner";
  * A register-style table: header row, hairline rows, numbers aligned right.
  * Wide tables scroll sideways inside their panel instead of breaking the page.
  */
-export function Table({ children, className, label }: { children: ReactNode; className?: string; label?: string }) {
+export function Table({
+  children,
+  className,
+  label,
+  phoneHide,
+}: {
+  children: ReactNode;
+  className?: string;
+  label?: string;
+  /**
+   * Column numbers (from 1) a phone does without, below 640px. Repeat what matters from them
+   * in the row's first cell with <PhoneOnly>. Keep the name and the actions column.
+   */
+  phoneHide?: number[];
+}) {
+  const id = useId();
+  const rule = phoneHide?.length
+    ? `@media screen and (max-width:639px){${phoneHide.map((n) => `[data-table="${id}"]>*>tr>:nth-child(${n})`).join(",")}{display:none}}`
+    : null;
   return (
     <div className="scrollbar-thin overflow-x-auto">
-      <table aria-label={label} className={cn("w-full border-collapse text-left text-base", className)}>
+      {rule && <style>{rule}</style>}
+      <table aria-label={label} data-table={id} className={cn("w-full border-collapse text-left text-base", className)}>
         {children}
       </table>
     </div>
@@ -34,7 +53,7 @@ export function Th({ children, className, align, ...rest }: ThHTMLAttributes<HTM
     <th
       scope="col"
       className={cn(
-        "whitespace-nowrap px-4 py-2.5 text-sm font-medium text-ink-2 first:pl-5 last:pr-5",
+        "whitespace-nowrap px-3 py-2.5 text-sm font-medium text-ink-2 first:pl-4 last:pr-4 sm:px-4 sm:first:pl-5 sm:last:pr-5",
         align === "right" && "text-right",
         align === "center" && "text-center",
         className,
@@ -64,12 +83,17 @@ export function Tr({ children, onClick, className }: { children: ReactNode; onCl
 export function Td({ children, className, align, ...rest }: TdHTMLAttributes<HTMLTableCellElement> & { align?: "right" | "center" }) {
   return (
     <td
-      className={cn("px-4 py-3 align-middle text-ink first:pl-5 last:pr-5", align === "right" && "figures whitespace-nowrap text-right", align === "center" && "text-center", className)}
+      className={cn("px-3 py-3 align-middle text-ink first:pl-4 last:pr-4 sm:px-4 sm:first:pl-5 sm:last:pr-5", align === "right" && "figures whitespace-nowrap text-right", align === "center" && "text-center", className)}
       {...rest}
     >
       {children}
     </td>
   );
+}
+
+/** A line under the row's main cell, shown only on phones, carrying what the hidden columns say. */
+export function PhoneOnly({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn("mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2 sm:hidden", className)}>{children}</div>;
 }
 
 /** Loading and empty rows that span the whole table. */

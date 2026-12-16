@@ -82,7 +82,7 @@ export function PersonField({
           hint={
             disabledHint ??
             (canPick && (
-              <button type="button" className="text-hill underline-offset-2 hover:underline" onClick={() => { setTyped(false); onChange({ ...value, id: "" }); }}>
+              <button type="button" className="text-brand underline-offset-2 hover:underline" onClick={() => { setTyped(false); onChange({ ...value, id: "" }); }}>
                 {t("people.chooseAccountInstead")}
               </button>
             ))
@@ -116,7 +116,7 @@ export function PersonField({
           ) : !people.length ? (
             <span>{t("people.noAccounts")}</span>
           ) : null}
-          <button type="button" className="text-hill underline-offset-2 hover:underline" onClick={() => { setTyped(true); onChange({ ...value, id: "" }); }}>
+          <button type="button" className="text-brand underline-offset-2 hover:underline" onClick={() => { setTyped(true); onChange({ ...value, id: "" }); }}>
             {t("people.typeInstead")}
           </button>
         </span>

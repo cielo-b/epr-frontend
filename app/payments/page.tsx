@@ -6,8 +6,7 @@ import { AppShell } from "@/components/AppShell";
 import { GiveDialog } from "@/components/finance/GiveDialog";
 import { useToast } from "@/components/ToastProvider";
 import {
-  Badge, Button, EmptyState, IconButton, Notice, Pagination, Panel, SearchInput, Segmented, TBody, THead, Table, TableState, Td, Th, Toolbar, Tr,
-} from "@/components/ui";
+  Badge, Button, EmptyState, IconButton, Notice, Pagination, Panel, SearchInput, Segmented, TBody, THead, Table, TableState, Td, Th, Toolbar, Tr, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { downloadFile } from "@/lib/files";
@@ -71,7 +70,7 @@ export default function PaymentsPage() {
             ]}
           />
         </Toolbar>
-        <Table label={t("payments.title")}>
+        <Table phoneHide={[2, 3, 4, 5, 7]} label={t("payments.title")}>
           <THead>
             <Th>{t("payments.reference")}</Th>
             <Th>{t("payments.giver")}</Th>
@@ -90,7 +89,11 @@ export default function PaymentsPage() {
             ) : (
               list.items.map((p) => (
                 <Tr key={p.id}>
-                  <Td className="font-medium tabular-nums">{p.code}</Td>
+                  <Td className="font-medium tabular-nums">
+                    {p.code}
+                    <PhoneOnly className="font-normal"><span>{p.payerName || p.phone}</span><span>{fmtDate(p.createdAt)}</span></PhoneOnly>
+                    <PhoneOnly className="font-normal"><Badge tone={TONE[p.status]}>{t(`payments.st${p.status[0].toUpperCase()}${p.status.slice(1)}`)}</Badge></PhoneOnly>
+                  </Td>
                   <Td>
                     <div>{p.payerName || "—"}</div>
                     <div className="text-sm text-ink-2 tabular-nums">{p.phone}</div>

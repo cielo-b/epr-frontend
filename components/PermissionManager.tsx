@@ -98,7 +98,7 @@ export default function PermissionManager({ userId, userName }: { userId: string
       </div>
 
       <div className="overflow-hidden rounded-panel border border-line">
-        <Table label={t("users.extraPermissions")}>
+        <Table phoneHide={[3]} label={t("users.extraPermissions")}>
           <THead>
             <Th>{t("permissions.area")}</Th>
             <Th>{t("permissions.action")}</Th>

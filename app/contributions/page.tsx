@@ -31,8 +31,7 @@ import {
   Textarea,
   Th,
   Toolbar,
-  Tr,
-} from "@/components/ui";
+  Tr, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { apiError, clean } from "@/lib/forms";
@@ -260,7 +259,7 @@ export default function ContributionsPage() {
               className="md:w-40"
             />
           </Toolbar>
-          <Table label={t("contributions.offeringsAndContributions")}>
+          <Table phoneHide={[2, 3, 4, 5, 6]} label={t("contributions.offeringsAndContributions")}>
             <THead>
               <Th>{t("contributions.receipt")}</Th>
               <Th>{t("field.date")}</Th>
@@ -292,7 +291,11 @@ export default function ContributionsPage() {
               ) : (
                 list.items.map((c) => (
                   <Tr key={c.id}>
-                    <Td className="figures text-ink-2">{c.receiptNumber}</Td>
+                    <Td className="figures text-ink-2">
+                      {c.receiptNumber}
+                      <PhoneOnly className="font-sans text-ink">{giverName(c)}</PhoneOnly>
+                      <PhoneOnly className="mt-0">{fmtDate(c.date)}, {tEnum("contributionType", c.type)}</PhoneOnly>
+                    </Td>
                     <Td>{fmtDate(c.date)}</Td>
                     <Td>
                       <div>{giverName(c)}</div>

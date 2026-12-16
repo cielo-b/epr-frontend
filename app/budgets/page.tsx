@@ -49,7 +49,7 @@ function Progress({ planned, actual, spending }: { planned: number; actual: numb
   return (
     <div className="flex items-center justify-end gap-2">
       <div className="h-1.5 w-20 overflow-hidden rounded-full bg-line" aria-hidden>
-        <div className={over ? "h-full rounded-full bg-bad" : "h-full rounded-full bg-hill"} style={{ width: `${Math.min(100, pct)}%` }} />
+        <div className={over ? "h-full rounded-full bg-bad" : "h-full rounded-full bg-brand"} style={{ width: `${Math.min(100, pct)}%` }} />
       </div>
       <span className={`w-12 text-right tabular-nums ${over ? "font-medium text-bad" : "text-ink-2"}`}>{pct}%</span>
     </div>
@@ -160,7 +160,7 @@ export default function BudgetsPage() {
       const actual = lines.reduce((s, l) => s + l.actual, 0);
       return (
         <Panel flush title={direction === "income" ? t("budgets.income") : t("budgets.spending")}>
-          <Table label={direction === "income" ? t("budgets.income") : t("budgets.spending")}>
+          <Table phoneHide={[2, 4]} label={direction === "income" ? t("budgets.income") : t("budgets.spending")}>
             <THead>
               <Th>{t("budgets.kind")}</Th>
               <Th align="right">{t("budgets.planned")}</Th>
@@ -299,7 +299,7 @@ export default function BudgetsPage() {
   return (
     <AppShell title={t("budgets.title")} subtitle={t("budgets.subtitle")} actions={yearPicker}>
       <Panel flush>
-        <Table label={t("budgets.title")}>
+        <Table phoneHide={[2, 3, 5]} label={t("budgets.title")}>
           <THead>
             <Th>{t("budgets.unit")}</Th>
             <Th>{t("budgets.status")}</Th>

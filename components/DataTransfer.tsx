@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { FileDown, FileSpreadsheet, FileText, Pencil, Trash2, Upload } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { FileDown, FileSpreadsheet, FileText, MoreHorizontal, Pencil, Trash2, Upload } from "lucide-react";
 import api from "@/lib/api";
 import { apiError } from "@/lib/forms";
 import { downloadFile } from "@/lib/files";
@@ -129,8 +129,30 @@ export function RowActions({
   deleteLabel?: string;
   children?: React.ReactNode;
 }) {
-  return (
-    <div className="flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+  // Where the phone menu sits: fixed to the screen, so the table's scroll box cannot clip it.
+  const [open, setOpen] = React.useState<React.CSSProperties | null>(null);
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(null);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    const away = () => setOpen(null);
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", esc);
+    window.addEventListener("scroll", away, true);
+    window.addEventListener("resize", away);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", esc);
+      window.removeEventListener("scroll", away, true);
+      window.removeEventListener("resize", away);
+    };
+  }, [open]);
+
+  const buttons = (
+    <>
       {children}
       {onEdit && (
         <IconButton label={editLabel ?? t("common.edit")} size="sm" onClick={onEdit}>
@@ -141,6 +163,44 @@ export function RowActions({
         <IconButton label={deleteLabel ?? t("common.delete")} size="sm" tone="danger" onClick={onDelete}>
           <Trash2 className="h-4 w-4" />
         </IconButton>
+      )}
+    </>
+  );
+  const count = React.Children.toArray(children).filter(Boolean).length + (onEdit ? 1 : 0) + (onDelete ? 1 : 0);
+  if (count === 0) return null;
+
+  return (
+    <div ref={ref} className="relative flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+      {/* On a phone, two or more actions fold behind one button so the table fits. */}
+      <div className={count > 1 ? "hidden items-center gap-0.5 sm:flex" : "flex items-center gap-0.5"}>{buttons}</div>
+      {count > 1 && (
+        <div className="sm:hidden">
+          <IconButton
+            label={t("common.moreActions")}
+            size="sm"
+            aria-expanded={!!open}
+            onClick={(e) => {
+              if (open) return setOpen(null);
+              const b = e.currentTarget.getBoundingClientRect();
+              const right = window.innerWidth - b.right;
+              const room = window.innerHeight - b.bottom;
+              setOpen(room > 48 * count + 16 ? { top: b.bottom + 4, right } : { bottom: window.innerHeight - b.top + 4, right });
+            }}
+          >
+            <MoreHorizontal className="h-4 w-4" />
+          </IconButton>
+          {open && (
+            // A list with each action's name beside its icon: a phone has no hover tooltips.
+            <div
+              role="menu"
+              style={open}
+              className="phone-actions fixed z-50 flex min-w-[12rem] flex-col rounded-panel border border-line bg-surface p-1 shadow-pop"
+              onClick={() => setOpen(null)}
+            >
+              {buttons}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

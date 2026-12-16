@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight, Download, File, FileText, Folder, FolderPlus, Image as ImageIcon, Pencil, Share2, Trash2, Upload, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { RowActions } from "@/components/DataTransfer";
 import { ShareDialog } from "@/components/documents/ShareDialog";
 import { useToast } from "@/components/ToastProvider";
 import {
@@ -191,7 +192,7 @@ export default function DocumentsPage() {
             setDragging(false);
             upload(e.dataTransfer.files);
           }}
-          className={dragging ? "outline outline-2 -outline-offset-2 outline-hill" : undefined}
+          className={dragging ? "outline outline-2 -outline-offset-2 outline-brand" : undefined}
         >
           <Toolbar>
             {folderId ? (
@@ -214,7 +215,7 @@ export default function DocumentsPage() {
               <SearchInput value={q} onChange={setQ} placeholder={t("drive.searchFiles")} className="md:w-72" />
             )}
           </Toolbar>
-          <Table label={t("drive.title")}>
+          <Table phoneHide={[2, 3, 4]} label={t("drive.title")}>
             <THead>
               <Th>{t("drive.name")}</Th>
               <Th>{inShared || (data?.folder && data.folder.ownerId !== user.id) ? t("drive.owner") : t("drive.sharing")}</Th>
@@ -246,9 +247,9 @@ export default function DocumentsPage() {
                   const mine = it.myRole === "owner";
                   return (
                     <Tr key={it.id} onClick={() => (it.kind === "folder" ? open(it.id) : previewable(it) ? preview(it) : download(it))}>
-                      <Td>
+                      <Td className="w-full max-w-0">
                         <div className="flex min-w-0 items-center gap-3">
-                          <Icon className={`h-5 w-5 shrink-0 ${it.kind === "folder" ? "text-hill" : "text-ink-3"}`} aria-hidden />
+                          <Icon className={`h-5 w-5 shrink-0 ${it.kind === "folder" ? "text-gold" : "text-ink-3"}`} aria-hidden />
                           <span className="truncate font-medium">{it.name}</span>
                         </div>
                       </Td>
@@ -264,7 +265,11 @@ export default function DocumentsPage() {
                       <Td className="text-ink-2">{fmtDate(it.updatedAt)}</Td>
                       <Td align="right" className="tabular-nums text-ink-2">{it.kind === "folder" ? "—" : fmtSize(it.size)}</Td>
                       <Td>
-                        <div className="flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+                        <RowActions
+                          onEdit={it.myRole !== "view" ? () => setNaming({ item: it, name: it.name }) : undefined}
+                          editLabel={t("drive.rename")}
+                          onDelete={mine ? () => setToDelete(it) : undefined}
+                        >
                           {it.kind === "file" && (
                             <IconButton label={t("drive.download")} size="sm" onClick={() => download(it)}>
                               <Download className="h-4 w-4" />
@@ -275,17 +280,7 @@ export default function DocumentsPage() {
                               <Share2 className="h-4 w-4" />
                             </IconButton>
                           )}
-                          {it.myRole !== "view" && (
-                            <IconButton label={t("drive.rename")} size="sm" onClick={() => setNaming({ item: it, name: it.name })}>
-                              <Pencil className="h-4 w-4" />
-                            </IconButton>
-                          )}
-                          {mine && (
-                            <IconButton label={t("common.delete")} size="sm" tone="danger" onClick={() => setToDelete(it)}>
-                              <Trash2 className="h-4 w-4" />
-                            </IconButton>
-                          )}
-                        </div>
+                        </RowActions>
                       </Td>
                     </Tr>
                   );

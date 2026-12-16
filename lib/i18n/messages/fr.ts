@@ -114,6 +114,7 @@ export const fr: Catalog<typeof en> = {
     noResults: "Aucun résultat pour cette recherche.",
     clearFilters: "Effacer les filtres",
     more: "Autres actions",
+    moreActions: "Plus d'actions",
   },
   shell: {
     systemAdministration: "Administration du système",

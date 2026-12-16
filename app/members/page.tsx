@@ -31,8 +31,7 @@ import {
   Th,
   Toolbar,
   Tr,
-  statusTone,
-} from "@/components/ui";
+  statusTone, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { ageOn, apiError, clean } from "@/lib/forms";
@@ -251,7 +250,7 @@ export default function MembersPage() {
             ))}
           </Select>
         </Toolbar>
-        <Table label={t("members.members")}>
+        <Table phoneHide={[2, 3, 4]} label={t("members.members")}>
           <THead>
             <Th>{t("members.member")}</Th>
             <Th>{t("members.parishCommunity")}</Th>
@@ -294,6 +293,7 @@ export default function MembersPage() {
                         <div>
                           <div className="font-medium">{name}</div>
                           <div className="text-sm text-ink-3">{m.membershipNumber}</div>
+                          <PhoneOnly>{m.parish?.name ?? "—"}{m.community?.name ? `, ${m.community.name}` : ""}</PhoneOnly>
                         </div>
                       </div>
                     </Td>

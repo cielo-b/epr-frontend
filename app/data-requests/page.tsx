@@ -5,8 +5,7 @@ import { ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { useToast } from "@/components/ToastProvider";
 import {
-  Badge, Button, EmptyState, Field, Modal, Notice, Pagination, Panel, SearchInput, Segmented, Select, TBody, THead, Table, TableState, Td, Textarea, Th, Toolbar, Tr, statusTone,
-} from "@/components/ui";
+  Badge, Button, EmptyState, Field, Modal, Notice, Pagination, Panel, SearchInput, Segmented, Select, TBody, THead, Table, TableState, Td, Textarea, Th, Toolbar, Tr, statusTone, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { apiError } from "@/lib/forms";
 import { enumOptions, fmtDate, t, tEnum } from "@/lib/i18n";
@@ -67,7 +66,7 @@ export default function DataRequestsPage() {
             ]}
           />
         </Toolbar>
-        <Table label={t("privacy.title")}>
+        <Table phoneHide={[2, 3, 4, 5]} label={t("privacy.title")}>
           <THead>
             <Th>{t("privacy.code")}</Th>
             <Th>{t("privacy.who")}</Th>
@@ -86,7 +85,10 @@ export default function DataRequestsPage() {
                 const late = OPEN.includes(r.status) && r.dueDate < today();
                 return (
                   <Tr key={r.id} onClick={() => setEditing({ r, status: r.status === "received" ? "in_progress" : r.status, response: r.response ?? "" })}>
-                    <Td className="whitespace-nowrap font-medium tabular-nums">{r.code}</Td>
+                    <Td className="font-medium tabular-nums">
+                      <span className="whitespace-nowrap">{r.code}</span>
+                      <PhoneOnly className="font-normal">{r.requesterName}, {tEnum("dataRequestType", r.type)}</PhoneOnly>
+                    </Td>
                     <Td>
                       <div>{r.requesterName}</div>
                       {r.parish && <div className="text-sm text-ink-2">{r.parish.name}</div>}

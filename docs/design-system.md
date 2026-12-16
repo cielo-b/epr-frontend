@@ -27,6 +27,8 @@ Each colour is a CSS variable with a light and a dark value, taken from EPR's lo
 | `gold` (+ `tint`, `ink`) | `#93650F` / `#D9A441` | Imigongo pattern, the gold badge |
 | `warn`, `bad` (+ `tint`) | | Status only, always with words |
 
+**Tables on phones.** Below 640px a table drops the columns listed in `<Table phoneHide={[…]}>` (numbers from 1; keep the name, one key figure or status, and the actions). Repeat what matters from the dropped columns under the row's first cell with `<PhoneOnly>`. With two or more actions, `RowActions` folds them behind one "More actions" button that lists them by name.
+
 **Logo.** `<Logo>` shows `public/epr/logo.png`, or `logo-dark.png` (light lettering) in dark mode. The favicon is `public/epr/icon.png`.
 
 **Dark mode.** The reader picks light, dark or same as the device in the account menu (or the sun/moon button); it is kept on the device (`lib/theme.ts`). Printing always uses the light colours.

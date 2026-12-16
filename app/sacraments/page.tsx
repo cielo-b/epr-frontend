@@ -30,8 +30,7 @@ import {
   Textarea,
   Th,
   Toolbar,
-  Tr,
-} from "@/components/ui";
+  Tr, PhoneOnly } from "@/components/ui";
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { downloadFile } from "@/lib/files";
@@ -224,7 +223,7 @@ export default function SacramentsPage() {
           </Select>
           <PlaceFilters places={places} value={place} onChange={(v) => setPlace({ presbyteryId: v.presbyteryId, parishId: v.parishId })} />
         </Toolbar>
-        <Table label={t("common.sacramentRecords")}>
+        <Table phoneHide={[3, 4, 5, 6]} label={t("common.sacramentRecords")}>
           <THead>
             <Th>{t("sacraments.sacrament")}</Th>
             <Th>{t("sacraments.member")}</Th>
@@ -255,7 +254,10 @@ export default function SacramentsPage() {
             ) : (
               list.items.map((s) => (
                 <Tr key={s.id}>
-                  <Td className="font-medium">{tEnum("sacramentType", s.type)}</Td>
+                  <Td className="font-medium">
+                    {tEnum("sacramentType", s.type)}
+                    <PhoneOnly className="font-normal">{fmtDate(s.date)}</PhoneOnly>
+                  </Td>
                   <Td>
                     <div>{memberName(s)}</div>
                     {s.type === "marriage" && s.spouseName && <div className="text-sm text-ink-2">{s.spouseName}</div>}
