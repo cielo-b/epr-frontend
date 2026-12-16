@@ -20,6 +20,8 @@ type Message = {
   createdAt: string;
   updatedAt?: string;
   attachmentUrl?: string;
+  /** Signed, expiring link to the attachment, from the API. */
+  attachmentLink?: string | null;
   attachmentType?: string;
   isDeleted?: boolean;
   conversation?: { id: string };
@@ -369,7 +371,7 @@ export default function ChatPage() {
                     const prev = messages[i - 1];
                     const newDay = !prev || !sameDay(prev.createdAt, m.createdAt);
                     const firstOfRun = newDay || prev.sender?.id !== m.sender?.id;
-                    const url = m.attachmentUrl ? fileUrl(m.attachmentUrl) : "";
+                    const url = m.attachmentLink ? fileUrl(m.attachmentLink) : "";
                     return (
                       <li key={m.id} className="flex flex-col">
                         {newDay && <div className="my-3 text-center text-sm text-ink-3">{fmtDate(m.createdAt)}</div>}

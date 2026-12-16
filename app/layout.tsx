@@ -4,6 +4,7 @@ import "./globals.css";
 import { ToastProvider } from "@/components/ToastProvider";
 import { NotificationsProvider } from "@/lib/notifications-context";
 import { I18nProvider } from "@/lib/i18n";
+import { headers } from "next/headers";
 import { THEME_BOOT } from "@/lib/theme";
 
 const plexSans = IBM_Plex_Sans({
@@ -41,11 +42,15 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Set by middleware.ts for the Content-Security-Policy; reading it also makes every page
+  // render per request, which the nonce needs.
+  const nonce = headers().get("x-nonce") ?? undefined;
   return (
     // The theme class is set by THEME_BOOT before React loads, so React must not complain about it.
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
+        {/* Browsers hide the nonce attribute from scripts, so React would report a mismatch. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
       <body className={`${plexSans.variable} ${plexSerif.variable}`}>
         <I18nProvider>

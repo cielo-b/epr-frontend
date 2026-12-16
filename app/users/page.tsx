@@ -37,7 +37,7 @@ import { authService } from "@/lib/auth";
 import { apiError, clean } from "@/lib/forms";
 import { fmtDate, t, tEnum } from "@/lib/i18n";
 import { LANGS } from "@/lib/i18n/core";
-import { UserRole } from "@/lib/roles";
+import { UserRole, outranks } from "@/lib/roles";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { usePagedList } from "@/lib/usePagedList";
 import { usePlaces } from "@/lib/usePlaces";
@@ -105,9 +105,13 @@ export default function UsersPage() {
     if (isAdmin) api.get("/roles").then((r) => setCustomRoles(r.data)).catch(() => undefined);
   }, [isAdmin]);
 
+  // Only roles below the signed-in person's own position (the API refuses the others).
   const roleOptions = useMemo(
-    () => Object.values(UserRole).filter((r) => r !== UserRole.SUPERADMIN).map((r) => ({ value: r, label: tEnum("role", r) })),
-    [],
+    () =>
+      Object.values(UserRole)
+        .filter((r) => outranks(user?.role, r) || (editing && r === editing.role))
+        .map((r) => ({ value: r, label: tEnum("role", r) })),
+    [user?.role, editing],
   );
 
   const can = (action: string) => authService.can("USERS", action);
@@ -263,10 +267,10 @@ export default function UsersPage() {
                     </Td>
                     <Td>
                       <RowActions
-                        onEdit={can("UPDATE") ? () => openEdit(u) : undefined}
-                        onDelete={can("DELETE") && u.id !== user.id ? () => setConfirm({ kind: "delete", user: u }) : undefined}
+                        onEdit={can("UPDATE") && (outranks(user.role, u.role) || (isAdmin && u.id === user.id)) ? () => openEdit(u) : undefined}
+                        onDelete={can("DELETE") && u.id !== user.id && outranks(user.role, u.role) ? () => setConfirm({ kind: "delete", user: u }) : undefined}
                       >
-                        {can("UPDATE") && u.id !== user.id && (
+                        {can("UPDATE") && u.id !== user.id && outranks(user.role, u.role) && (
                           <IconButton
                             label={u.isActive ? t("common.deactivate") : t("users.activate")}
                             size="sm"
