@@ -38,7 +38,8 @@ export default function LoginPage() {
       if (saved) setLang(saved);
       else api.patch("/users/me", { preferredLanguage: lang }).catch(() => undefined);
       addToast(t("login.youAreSignedIn"), "success");
-      router.push("/epr-dashboard");
+      // Members without church duties land on their own record.
+      router.push(res.user?.role === "MEMBER" && res.user?.memberId ? "/my-church" : "/epr-dashboard");
     } catch (err: any) {
       const message = apiError(err, t("login.signInFailedCheckYourEmail"));
       addToast(message, "error");

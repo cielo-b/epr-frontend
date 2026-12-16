@@ -27,6 +27,7 @@ import {
   X,
   Globe,
   Landmark,
+  Contact,
 } from "lucide-react";
 import { t, tEnum } from "@/lib/i18n";
 import { authService } from "@/lib/auth";
@@ -43,6 +44,8 @@ type NavItem = {
   roles?: string[];
   /** [resource, action] the user needs (from GET /permissions/me). */
   perm?: [string, string];
+  /** Only for accounts linked to a member record. */
+  member?: boolean;
 };
 
 const icon = "h-[18px] w-[18px]";
@@ -52,6 +55,7 @@ const NAV: { group?: string; items: NavItem[] }[] = [
   {
     items: [
       { label: "common.dashboard", href: "/epr-dashboard", icon: <LayoutDashboard className={icon} /> },
+      { label: "myRecord.title", href: "/my-church", member: true, icon: <Contact className={icon} /> },
       { label: "shell.messages", href: "/chat", icon: <MessageSquare className={icon} /> },
     ],
   },
@@ -173,7 +177,7 @@ export function AppShell({
   useEffect(() => setSidebarOpen(false), [pathname]);
 
   const visible = (item: NavItem) =>
-    (!item.roles || item.roles.includes(userRole)) && (!item.perm || authService.can(item.perm[0], item.perm[1]));
+    (!item.roles || item.roles.includes(userRole)) && (!item.perm || authService.can(item.perm[0], item.perm[1])) && (!item.member || !!user?.memberId);
   // The signed-in person's own pages live under /users but are not the user register.
   const ownPage = pathname.startsWith("/users/profile") || pathname.startsWith("/users/update-info") || pathname.startsWith("/users/change-password");
   const isActive = (href: string) => !ownPage && (pathname === href || pathname.startsWith(`${href}/`));

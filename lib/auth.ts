@@ -14,6 +14,8 @@ export interface User {
     constraints?: Record<string, any> | null;
   }[];
   avatarUrl?: string;
+  /** Linked member record, for the self-service page. */
+  memberId?: string | null;
   presbyteryId?: string | null;
   parishId?: string | null;
   communityId?: string | null;

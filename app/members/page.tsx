@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, Users } from "lucide-react";
+import { KeyRound, Plus, Users } from "lucide-react";
 import { AppShell, attachmentUrl } from "@/components/AppShell";
 import { DataTransfer, RowActions } from "@/components/DataTransfer";
 import { PlaceFields, PlaceFilters } from "@/components/PlaceFields";
@@ -12,6 +12,7 @@ import {
   Button,
   Checkbox,
   ConfirmDialog,
+  IconButton,
   EmptyState,
   Field,
   FieldGroup,
@@ -107,6 +108,8 @@ export default function MembersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toDelete, setToDelete] = useState<Member | null>(null);
+  const [toInvite, setToInvite] = useState<Member | null>(null);
+  const [inviting, setInviting] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const can = (action: string) => authService.can("MEMBERS", action);
@@ -173,6 +176,21 @@ export default function MembersPage() {
       addToast(apiError(err), "error");
     } finally {
       setSaving(false);
+    }
+  };
+
+  /** Create a member sign-in for the self-service page; the invitation goes to the member's email. */
+  const invite = async () => {
+    if (!toInvite) return;
+    setInviting(true);
+    try {
+      await api.post(`/members/${toInvite.id}/account`, {});
+      addToast(t("myRecord.invitationSent", { 0: toInvite.email ?? "" }), "success");
+      setToInvite(null);
+    } catch (err) {
+      addToast(apiError(err), "error");
+    } finally {
+      setInviting(false);
     }
   };
 
@@ -302,7 +320,13 @@ export default function MembersPage() {
                         onEdit={can("UPDATE") ? () => openEdit(m) : undefined}
                         onDelete={can("DELETE") ? () => setToDelete(m) : undefined}
                         deleteLabel={t("members.remove")}
-                      />
+                      >
+                        {authService.can("USERS", "CREATE") && m.email && (
+                          <IconButton label={t("myRecord.giveSignIn")} size="sm" onClick={() => setToInvite(m)}>
+                            <KeyRound className="h-4 w-4" />
+                          </IconButton>
+                        )}
+                      </RowActions>
                     </Td>
                   </Tr>
                 );
@@ -427,6 +451,17 @@ export default function MembersPage() {
         loading={deleting}
         onConfirm={remove}
         onCancel={() => setToDelete(null)}
+      />
+
+      <ConfirmDialog
+        open={!!toInvite}
+        title={t("myRecord.giveSignIn")}
+        message={t("myRecord.giveSignInMessage", { 0: toInvite ? `${toInvite.firstName} ${toInvite.lastName}` : "", 1: toInvite?.email ?? "" })}
+        confirmLabel={t("myRecord.sendInvitation")}
+        tone="primary"
+        loading={inviting}
+        onConfirm={invite}
+        onCancel={() => setToInvite(null)}
       />
     </AppShell>
   );
