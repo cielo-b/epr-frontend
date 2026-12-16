@@ -19,6 +19,7 @@ import {
   Panel,
   SearchInput,
   SearchSelect,
+  Select,
   TBody,
   THead,
   Table,
@@ -54,16 +55,21 @@ interface Parish {
   churchPhone?: string;
   churchEmail?: string;
   foundedDate?: string;
+  kind?: "parish" | "sub_parish";
+  parentParishId?: string | null;
   totalCommunities: number;
   totalMembers: number;
   presbytery?: { id: string; name: string };
 }
 
 type Option = { id: string; name: string };
+type MotherOption = Option & { presbyteryId: string };
 
 const EMPTY = {
   name: "",
   presbyteryId: "",
+  kind: "parish",
+  parentParishId: "",
   description: "",
   district: "",
   sector: "",
@@ -85,6 +91,7 @@ export default function ParishesPage() {
   const [presbyteryId, setPresbyteryId] = useState("");
   const list = usePagedList<Parish>("/parishes", { enabled: !!user, filters: { presbyteryId } });
   const [presbyteries, setPresbyteries] = useState<Option[]>([]);
+  const [mothers, setMothers] = useState<MotherOption[]>([]);
 
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -95,7 +102,9 @@ export default function ParishesPage() {
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    if (user) api.get("/presbyteries").then((r) => setPresbyteries(itemsOf<Option>(r.data))).catch(() => undefined);
+    if (!user) return;
+    api.get("/presbyteries").then((r) => setPresbyteries(itemsOf<Option>(r.data))).catch(() => undefined);
+    api.get("/parishes", { params: { kind: "parish" } }).then((r) => setMothers(itemsOf<MotherOption>(r.data))).catch(() => undefined);
   }, [user]);
 
   const can = (action: string) => authService.can("PARISHES", action);
@@ -223,6 +232,9 @@ export default function ParishesPage() {
                   <Td>
                     <div className="font-medium">{p.name}</div>
                     <div className="text-sm text-ink-3">{p.code}</div>
+                    {p.kind === "sub_parish" && (
+                      <div className="text-sm text-ink-2">{t("parishes.subParishOf", { 0: mothers.find((m) => m.id === p.parentParishId)?.name ?? "—" })}</div>
+                    )}
                   </Td>
                   <Td className="text-ink-2">{p.presbytery?.name ?? "—"}</Td>
                   <Td>{p.pastorName || <span className="text-ink-3">{t("parishes.notAssigned")}</span>}</Td>
@@ -266,18 +278,43 @@ export default function ParishesPage() {
               <Field label={t("common.presbytery")} required>
                 <SearchSelect
                   value={form.presbyteryId}
-                  onChange={(v) => setForm((f) => ({ ...f, presbyteryId: v }))}
+                  onChange={(v) => setForm((f) => ({ ...f, presbyteryId: v, parentParishId: "" }))}
                   options={presbyteries.map((p) => ({ value: p.id, label: p.name }))}
                   placeholder={t("parishes.chooseThePresbytery")}
                 />
               </Field>
             </FieldRow>
             <FieldRow>
-              <Field label={t("field.foundedOn")}>
-                <Input type="date" value={form.foundedDate} onChange={set("foundedDate")} />
+              <Field label={t("parishes.kind")} hint={t("parishes.kindHint")}>
+                <Select value={form.kind} onChange={set("kind")}>
+                  <option value="parish">{t("parishes.kindParish")}</option>
+                  <option value="sub_parish">{t("parishes.kindSubParish")}</option>
+                </Select>
               </Field>
-              <div />
+              {form.kind === "sub_parish" ? (
+                <Field label={t("parishes.motherParish")} required>
+                  <SearchSelect
+                    value={form.parentParishId}
+                    onChange={(v) => setForm((f) => ({ ...f, parentParishId: v }))}
+                    options={mothers.filter((m) => m.presbyteryId === form.presbyteryId && m.id !== editingId).map((m) => ({ value: m.id, label: m.name }))}
+                    placeholder={form.presbyteryId ? t("parishes.chooseMotherParish") : t("parishes.chooseThePresbyteryFirst")}
+                    disabled={!form.presbyteryId}
+                  />
+                </Field>
+              ) : (
+                <Field label={t("field.foundedOn")}>
+                  <Input type="date" value={form.foundedDate} onChange={set("foundedDate")} />
+                </Field>
+              )}
             </FieldRow>
+            {form.kind === "sub_parish" && (
+              <FieldRow>
+                <Field label={t("field.foundedOn")}>
+                  <Input type="date" value={form.foundedDate} onChange={set("foundedDate")} />
+                </Field>
+                <div />
+              </FieldRow>
+            )}
             <Field label={t("parishes.shortHistory")}>
               <Textarea value={form.description} onChange={set("description")} placeholder={t("parishes.optionalTheParishSStoryAnd")} />
             </Field>

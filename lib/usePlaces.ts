@@ -59,3 +59,25 @@ export function useCommunities(parishId?: string) {
   }, [parishId]);
   return useMemo(() => rows.map((c): SelectOption => ({ value: c.id, label: c.name, detail: c.code })), [rows]);
 }
+
+export type LocalChurchRow = { id: string; name: string; code: string; parishId: string };
+
+/** Local churches (chapels) of one parish; empty until a parish is chosen. */
+export function useLocalChurches(parishId?: string) {
+  const [rows, setRows] = useState<LocalChurchRow[]>([]);
+  useEffect(() => {
+    if (!parishId) {
+      setRows([]);
+      return;
+    }
+    let alive = true;
+    api
+      .get("/local-churches", { params: { parishId } })
+      .then((r) => alive && setRows(itemsOf<LocalChurchRow>(r.data)))
+      .catch(() => alive && setRows([]));
+    return () => {
+      alive = false;
+    };
+  }, [parishId]);
+  return rows;
+}

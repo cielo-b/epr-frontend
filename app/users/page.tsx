@@ -65,7 +65,7 @@ type Level = "synod" | "presbytery" | "parish" | "community";
 const levelOf = (role: string): Level => {
   if (role === "SUPERADMIN" || role.startsWith("CHURCH_")) return "synod";
   if (role.startsWith("PRESBYTERY_")) return "presbytery";
-  if (role.startsWith("PARISH_") || ["REVEREND", "DEACON", "EVANGELIST"].includes(role)) return "parish";
+  if (role.startsWith("PARISH_") || ["REVEREND", "DEACON", "EVANGELIST", "ELDER"].includes(role)) return "parish";
   return "community";
 };
 

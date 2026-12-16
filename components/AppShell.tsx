@@ -26,6 +26,7 @@ import {
   Users,
   X,
   Globe,
+  Landmark,
 } from "lucide-react";
 import { t, tEnum } from "@/lib/i18n";
 import { authService } from "@/lib/auth";
@@ -59,6 +60,7 @@ const NAV: { group?: string; items: NavItem[] }[] = [
     items: [
       { label: "common.presbyteries", href: "/presbyteries", perm: ["PRESBYTERIES", "VIEW"], icon: <Map className={icon} /> },
       { label: "common.parishes", href: "/parishes", perm: ["PARISHES", "VIEW"], icon: <Church className={icon} /> },
+      { label: "localChurches.title", href: "/local-churches", perm: ["COMMUNITIES", "VIEW"], icon: <Landmark className={icon} /> },
       { label: "common.communities", href: "/communities", perm: ["COMMUNITIES", "VIEW"], icon: <Building2 className={icon} /> },
       { label: "common.members", href: "/members", perm: ["MEMBERS", "VIEW"], icon: <Users className={icon} /> },
       { label: "common.clergy", href: "/clergy", perm: ["CLERGY", "VIEW"], icon: <BookUser className={icon} /> },

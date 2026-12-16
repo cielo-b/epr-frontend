@@ -142,6 +142,7 @@ export const ENUMS: Record<string, Record<string, Tri>> = {
     REVEREND: { en: 'Reverend', fr: 'Révérend', rw: 'Reverandi' },
     DEACON: { en: 'Deacon', fr: 'Diacre', rw: 'Umudiyakoni' },
     EVANGELIST: { en: 'Evangelist', fr: 'Évangéliste', rw: 'Umuvugabutumwa' },
+    ELDER: { en: 'Elder', fr: 'Ancien', rw: 'Umukuru w’itorero' },
     MEMBER: { en: 'Member', fr: 'Membre', rw: 'Umukirisitu' },
   },
   permissionResource: {

@@ -20,6 +20,7 @@ export enum UserRole {
   REVEREND = "REVEREND",
   DEACON = "DEACON",
   EVANGELIST = "EVANGELIST",
+  ELDER = "ELDER",
   MEMBER = "MEMBER",
 }
 

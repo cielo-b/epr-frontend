@@ -36,7 +36,7 @@ import { apiError, clean } from "@/lib/forms";
 import { fmtNum, t } from "@/lib/i18n";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { usePagedList } from "@/lib/usePagedList";
-import { usePlaces } from "@/lib/usePlaces";
+import { useLocalChurches, usePlaces } from "@/lib/usePlaces";
 
 interface Community {
   id: string;
@@ -60,6 +60,7 @@ interface Community {
 const EMPTY = {
   name: "",
   parishId: "",
+  localChurchId: "",
   description: "",
   sector: "",
   cell: "",
@@ -78,8 +79,9 @@ export default function CommunitiesPage() {
   const list = usePagedList<Community>("/communities", { enabled: !!user, filters: place });
   const places = usePlaces(!!user);
   const [formPresbytery, setFormPresbytery] = useState("");
-
   const [form, setForm] = useState(EMPTY);
+  const localChurches = useLocalChurches(form.parishId || undefined);
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingCode, setEditingCode] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -112,8 +114,9 @@ export default function CommunitiesPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      if (editingId) await api.patch(`/communities/${editingId}`, clean(form));
-      else await api.post("/communities", clean(form));
+      const body = { ...clean(form), localChurchId: form.localChurchId || null };
+      if (editingId) await api.patch(`/communities/${editingId}`, body);
+      else await api.post("/communities", body);
       addToast(editingId ? t("communities.communityUpdated") : t("communities.communityAdded"), "success");
       setFormOpen(false);
       list.reload();
@@ -250,9 +253,17 @@ export default function CommunitiesPage() {
               parishId={form.parishId}
               onChange={(v) => {
                 setFormPresbytery(v.presbyteryId);
-                setForm((f) => ({ ...f, parishId: v.parishId }));
+                setForm((f) => ({ ...f, parishId: v.parishId, localChurchId: f.parishId === v.parishId ? f.localChurchId : "" }));
               }}
             />
+            {localChurches.length > 0 && (
+              <Field label={t("localChurches.localChurch")} hint={t("localChurches.communityHint")}>
+                <Select value={form.localChurchId} onChange={set("localChurchId")}>
+                  <option value="">{t("localChurches.noneChosen")}</option>
+                  {localChurches.map((lc) => <option key={lc.id} value={lc.id}>{lc.name}</option>)}
+                </Select>
+              </Field>
+            )}
             <Field label={t("common.description")}>
               <Textarea value={form.description} onChange={set("description")} />
             </Field>
