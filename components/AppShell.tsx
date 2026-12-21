@@ -254,7 +254,7 @@ export function AppShell({
           </IconButton>
         </div>
 
-        <nav className="scrollbar-thin flex-1 overflow-y-auto px-3 pb-4">
+        <nav className="scrollbar-thin relative flex-1 overflow-y-auto px-3 pb-4">
           {groups.map((g, gi) => (
             <div key={gi} className={cn(gi > 0 && "mt-5")}>
               {g.group && <p className="mb-1 px-3 text-sm text-ink-3">{t(g.group)}</p>}
@@ -370,7 +370,9 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="scrollbar-thin flex-1 overflow-y-auto">
+        {/* relative: hidden labels (sr-only, absolutely placed) stay inside this scroll area;
+            without it they stretch the whole window and leave empty space below the page. */}
+        <main className="scrollbar-thin relative flex-1 overflow-y-auto">
           <div className={cn("mx-auto px-4 py-6 sm:px-6 lg:px-8 lg:py-8", wide ? "max-w-none" : "max-w-7xl")}>
             <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div className="min-w-0">

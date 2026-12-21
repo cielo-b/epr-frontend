@@ -106,7 +106,7 @@ export function Modal({
           className="flex min-h-0 flex-1 flex-col"
           {...(onSubmit ? { onSubmit: onSubmit as any, noValidate: false } : {})}
         >
-          <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+          <div className="scrollbar-thin relative min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
           {footer && (
             <div className="flex flex-col-reverse gap-2 border-t border-line-soft px-6 py-4 sm:flex-row sm:justify-end">
               {footer}

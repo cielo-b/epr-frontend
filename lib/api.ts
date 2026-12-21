@@ -20,6 +20,11 @@ api.interceptors.request.use((config) => {
     // The API answers (errors, exports, certificates) in the language the person is using.
     config.headers["Accept-Language"] = initialLang();
   }
+  // Files: let the browser write the multipart header with its boundary. Left as JSON (the
+  // default above), axios would turn the form into JSON and the server would see no file.
+  if (typeof FormData !== "undefined" && config.data instanceof FormData) {
+    config.headers.delete?.("Content-Type");
+  }
   return config;
 });
 
