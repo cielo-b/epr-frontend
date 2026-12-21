@@ -4,6 +4,9 @@ import { Tri } from "./core";
  * Labels for every stored choice (statuses, types, roles...).
  * Copy of the API's list (epr-backend/src/common/i18n/enums.ts); keep them in step.
  */
+/** Choices kept for old records but no longer offered in forms (set from the church rules). */
+export const HIDDEN: Record<string, Set<string>> = {};
+
 export const ENUMS: Record<string, Record<string, Tri>> = {
   memberStatus: {
     active: { en: 'Active', fr: 'Actif', rw: 'Ari mu itorero' },
@@ -67,6 +70,21 @@ export const ENUMS: Record<string, Record<string, Tri>> = {
     marriage: { en: 'Marriage', fr: 'Mariage', rw: 'Gushyingirwa' },
     holy_communion: { en: 'Holy Communion', fr: 'Sainte Cène', rw: 'Igaburo Ryera' },
     funeral: { en: 'Funeral', fr: 'Funérailles', rw: 'Gushyingura' },
+  },
+  householdRole: {
+    head: { en: 'Head of household', fr: 'Chef de ménage', rw: 'Umukuru w’urugo' },
+    spouse: { en: 'Spouse', fr: 'Conjoint(e)', rw: 'Uwo bashakanye' },
+    child: { en: 'Child', fr: 'Enfant', rw: 'Umwana' },
+    relative: { en: 'Relative', fr: 'Parent proche', rw: 'Umuvandimwe' },
+    other: { en: 'Other', fr: 'Autre', rw: 'Undi' },
+  },
+  // Filled from the church rules (lib/rules.ts); these are the defaults.
+  memberCategory: {
+    communicant: { en: 'Communicant member', fr: 'Membre communiant', rw: 'Umukristo usangira Igaburo Ryera' },
+    baptised: { en: 'Baptised, not yet confirmed', fr: 'Baptisé, pas encore confirmé', rw: 'Yabatijwe, ataremezwa' },
+    catechumen: { en: 'Catechumen', fr: 'Catéchumène', rw: 'Umwigishwa w’iyobokamana' },
+    child: { en: 'Child', fr: 'Enfant', rw: 'Umwana' },
+    adherent: { en: 'Adherent (attends, not a member)', fr: 'Adhérent (fréquente, non membre)', rw: 'Usengera mu itorero atari umunyamuryango' },
   },
   clergyRank: {
     bishop: { en: 'Bishop', fr: 'Évêque', rw: 'Umwepiskopi' },

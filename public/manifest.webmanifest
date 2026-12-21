@@ -1,0 +1,14 @@
+{
+  "name": "EPR – Presbyterian Church in Rwanda",
+  "short_name": "EPR",
+  "description": "Parish registers, gifts and services for the Presbyterian Church in Rwanda, also without a connection.",
+  "start_url": "/phone",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#167A3A",
+  "icons": [
+    { "src": "/epr/icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/epr/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

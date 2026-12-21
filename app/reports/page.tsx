@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FileSpreadsheet, FileText } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { PlaceFilters } from "@/components/PlaceFields";
+import { RegistersPanel } from "@/components/RegistersPanel";
 import { useToast } from "@/components/ToastProvider";
 import { Button, Field, Input, Loading, Panel, Segmented, Select, TBody, THead, Table, TableState, Td, Th, Toolbar } from "@/components/ui";
 import api from "@/lib/api";
@@ -11,6 +12,7 @@ import { authService } from "@/lib/auth";
 import { downloadFile } from "@/lib/files";
 import { apiError } from "@/lib/forms";
 import { fmtMoney, fmtNum, t } from "@/lib/i18n";
+import { endTask, startTask } from "@/lib/usage";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { usePlaces } from "@/lib/usePlaces";
 
@@ -52,6 +54,9 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState<"" | "pdf" | "xlsx">("");
 
+  // Time from opening the page to downloading the report, for the pilot figures.
+  useEffect(() => startTask("monthly_report"), []);
+
   useEffect(() => {
     if (allowed.length && !allowed.some((k) => k.value === kind)) setKind(allowed[0].value);
   }, [allowed, kind]);
@@ -81,6 +86,7 @@ export default function ReportsPage() {
     setBusy(format);
     try {
       await downloadFile(`/reports/${kind}?${params}&format=${format}`, annual ? `annual-report-${year}.${format}` : `${kind}-${from}-${to}.${format}`);
+      endTask("monthly_report");
     } catch (err) {
       addToast(apiError(err), "error");
     } finally {
@@ -185,6 +191,10 @@ export default function ReportsPage() {
           </div>
         )
       )}
+
+      <div className="mt-6">
+        <RegistersPanel />
+      </div>
     </AppShell>
   );
 }

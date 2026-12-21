@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import api from "@/lib/api";
+import { cachedGet } from "@/lib/offline";
 import { itemsOf } from "@/lib/usePagedList";
 import type { SelectOption } from "@/components/ui/SearchSelect";
 
@@ -20,8 +21,8 @@ export function usePlaces(enabled: boolean) {
 
   useEffect(() => {
     if (!enabled) return;
-    api.get("/presbyteries").then((r) => setPresbyteries(itemsOf<Presbytery>(r.data))).catch(() => setPresbyteries([]));
-    api.get("/parishes").then((r) => setParishes(itemsOf<ParishRow>(r.data))).catch(() => setParishes([]));
+    cachedGet<Presbytery[]>("/presbyteries").then((d) => setPresbyteries(itemsOf<Presbytery>(d))).catch(() => setPresbyteries([]));
+    cachedGet<ParishRow[]>("/parishes").then((d) => setParishes(itemsOf<ParishRow>(d))).catch(() => setParishes([]));
   }, [enabled]);
 
   return useMemo(
@@ -49,9 +50,8 @@ export function useCommunities(parishId?: string) {
   useEffect(() => {
     if (!parishId) return setRows([]);
     let live = true;
-    api
-      .get("/communities", { params: { parishId } })
-      .then((r) => live && setRows(itemsOf<CommunityRow>(r.data)))
+    cachedGet<CommunityRow[]>("/communities", { parishId })
+      .then((d) => live && setRows(itemsOf<CommunityRow>(d)))
       .catch(() => live && setRows([]));
     return () => {
       live = false;

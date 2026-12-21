@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileDown, KeyRound, Plus, Users } from "lucide-react";
+import { FileDown, KeyRound, Link2, Plus, Users } from "lucide-react";
 import { AppShell, attachmentUrl } from "@/components/AppShell";
 import { DataTransfer, RowActions } from "@/components/DataTransfer";
 import { PlaceFields, PlaceFilters } from "@/components/PlaceFields";
+import { RegisterFields } from "@/components/RegisterFields";
+import { MemberFormLink } from "@/components/MemberFormLink";
 import { useToast } from "@/components/ToastProvider";
 import {
   Avatar,
@@ -20,6 +22,7 @@ import {
   Input,
   Modal,
   Pagination,
+  RecordPicker,
   Panel,
   SearchInput,
   Select,
@@ -36,7 +39,10 @@ import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { ageOn, apiError, clean } from "@/lib/forms";
 import { downloadFile } from "@/lib/files";
-import { t, tEnum } from "@/lib/i18n";
+import { enumOptions, t, tEnum } from "@/lib/i18n";
+import { useRules } from "@/lib/rules";
+import { endTask, startTask } from "@/lib/usage";
+import { useEditParam } from "@/lib/useEditParam";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { usePagedList } from "@/lib/usePagedList";
 import { usePlaces } from "@/lib/usePlaces";
@@ -64,6 +70,11 @@ interface Member {
   photoUrl?: string;
   parish?: { name: string };
   community?: { name: string };
+  category?: string;
+  extra?: Record<string, any>;
+  householdId?: string;
+  householdRole?: string;
+  household?: { id: string; name: string; code: string };
 }
 
 const STATUSES = ["active", "inactive", "transferred", "deceased"];
@@ -91,6 +102,10 @@ const empty = () => ({
   marriageDate: "",
   consentGiven: false,
   guardianName: "",
+  category: "",
+  householdId: "",
+  householdRole: "",
+  extra: {} as Record<string, any>,
 });
 
 export default function MembersPage() {
@@ -114,6 +129,10 @@ export default function MembersPage() {
   const [gettingStatement, setGettingStatement] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [linkFor, setLinkFor] = useState<Member | null>(null);
+  const [householdLabel, setHouseholdLabel] = useState("");
+  const [origCategory, setOrigCategory] = useState("");
+  const rules = useRules();
 
   const can = (action: string) => authService.can("MEMBERS", action);
   const set = (k: keyof ReturnType<typeof empty>) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -124,7 +143,9 @@ export default function MembersPage() {
     const only = places.parishes.length === 1 ? places.parishes[0].id : "";
     setForm({ ...empty(), parishId: place.parishId || only, communityId: place.communityId });
     setFormPresbytery(place.presbyteryId || places.presbyteryOf(place.parishId || only));
+    setHouseholdLabel("");
     setFormOpen(true);
+    startTask("member_registration");
   };
 
   const openEdit = (m: Member) => {
@@ -150,7 +171,13 @@ export default function MembersPage() {
       marriageDate: day(m.marriageDate),
       consentGiven: !!m.consentGiven,
       guardianName: m.guardianName ?? "",
+      category: m.category ?? "",
+      householdId: m.householdId ?? "",
+      householdRole: m.householdRole ?? "",
+      extra: m.extra ?? {},
     });
+    setHouseholdLabel(m.household ? `${m.household.name} (${m.household.code})` : "");
+    setOrigCategory(m.category ?? "");
     setFormPresbytery(places.presbyteryOf(m.parishId));
     setFormOpen(true);
   };
@@ -168,10 +195,21 @@ export default function MembersPage() {
           marriageDate: form.isMarried ? form.marriageDate : "",
           consentDate: form.consentGiven ? today() : "",
         },
-        ["isBaptized", "isConfirmed", "isMarried"],
-      );
+        ["isBaptized", "isConfirmed", "isMarried", "extra", "householdId", "householdRole", "category"],
+      ) as Record<string, any>;
+      payload.extra = form.extra;
+      // Empty means "none": sent as null when editing so a household or category can be cleared.
+      for (const k of ["householdId", "householdRole", "category"] as const) {
+        if (form[k]) payload[k] = form[k];
+        else if (editingId) payload[k] = null;
+      }
+      // A category the Synod has since hidden stays on the record unless someone changes it.
+      if (editingId && form.category === origCategory) delete payload.category;
       if (editingId) await api.patch(`/members/${editingId}`, payload);
-      else await api.post("/members", payload);
+      else {
+        await api.post("/members", payload);
+        endTask("member_registration");
+      }
       addToast(editingId ? t("members.memberSDetailsSaved") : t("members.memberRegistered"), "success");
       setFormOpen(false);
       list.reload();
@@ -211,6 +249,8 @@ export default function MembersPage() {
       setDeleting(false);
     }
   };
+
+  useEditParam<Member>("/members", !!user && can("UPDATE"), openEdit);
 
   if (!user) return null;
 
@@ -292,7 +332,7 @@ export default function MembersPage() {
                         <Avatar name={name} src={m.photoUrl ? attachmentUrl(m.photoUrl) : null} size="sm" />
                         <div>
                           <div className="font-medium">{name}</div>
-                          <div className="text-sm text-ink-3">{m.membershipNumber}</div>
+                          <div className="text-sm text-ink-3">{m.membershipNumber}{m.category ? `, ${rules.category(m.category)}` : ""}</div>
                           <PhoneOnly>{m.parish?.name ?? "—"}{m.community?.name ? `, ${m.community.name}` : ""}</PhoneOnly>
                         </div>
                       </div>
@@ -300,6 +340,7 @@ export default function MembersPage() {
                     <Td>
                       <div>{m.parish?.name ?? "—"}</div>
                       <div className="text-sm text-ink-2">{m.community?.name ?? t("members.noCommunity")}</div>
+                      {m.household && <div className="text-sm text-ink-3">{m.household.name}</div>}
                     </Td>
                     <Td>
                       {sacraments.length ? (
@@ -328,6 +369,11 @@ export default function MembersPage() {
                         {authService.can("CONTRIBUTIONS", "DOWNLOAD") && (
                           <IconButton label={t("downloads.statement")} size="sm" onClick={() => setStatementOf(m)}>
                             <FileDown className="h-4 w-4" />
+                          </IconButton>
+                        )}
+                        {can("UPDATE") && (
+                          <IconButton label={t("selfForm.sendLink")} size="sm" onClick={() => setLinkFor(m)}>
+                            <Link2 className="h-4 w-4" />
                           </IconButton>
                         )}
                         {authService.can("USERS", "CREATE") && m.email && (
@@ -383,6 +429,14 @@ export default function MembersPage() {
                 <Input value={form.occupation} onChange={set("occupation")} placeholder={t("members.eGTeacherFarmerTrader")} />
               </Field>
             </FieldRow>
+            <Field label={t("phone.category")}>
+              <Select value={form.category} onChange={set("category")}>
+                <option value="">{t("rules.choose")}</option>
+                {rules.categories.map((c) => <option key={c.code} value={c.code}>{rules.category(c.code)}</option>)}
+                {form.category && !rules.categories.some((c) => c.code === form.category) && <option value={form.category}>{rules.category(form.category)}</option>}
+              </Select>
+            </Field>
+            <RegisterFields fields={rules.fields} value={form.extra} onChange={(extra) => setForm((f) => ({ ...f, extra }))} />
           </FieldGroup>
 
           <FieldGroup title={t("members.contactAndChurch")}>
@@ -408,6 +462,33 @@ export default function MembersPage() {
                 setForm((f) => ({ ...f, parishId: v.parishId, communityId: v.communityId ?? "" }));
               }}
             />
+            {form.parishId && (
+              <FieldRow>
+                <Field label={t("households.household")} hint={t("households.pickHint")}>
+                  <RecordPicker<{ id: string; name: string; code: string }>
+                    key={form.parishId}
+                    path="/households"
+                    value={form.householdId}
+                    selectedLabel={householdLabel}
+                    filters={{ parishId: form.parishId }}
+                    onChange={(householdId, row) => {
+                      setHouseholdLabel(row ? `${row.name} (${row.code})` : "");
+                      setForm((f) => ({ ...f, householdId, householdRole: householdId ? f.householdRole : "" }));
+                    }}
+                    label={(h) => h.name}
+                    detail={(h) => h.code}
+                  />
+                </Field>
+                {form.householdId && (
+                  <Field label={t("phone.role")}>
+                    <Select value={form.householdRole} onChange={set("householdRole")}>
+                      <option value="">{t("rules.choose")}</option>
+                      {enumOptions("householdRole").map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </Select>
+                  </Field>
+                )}
+              </FieldRow>
+            )}
             <FieldRow>
               <Field label={t("members.dateJoinedTheChurch")}>
                 <Input type="date" value={form.membershipDate} onChange={set("membershipDate")} max={today()} />
@@ -506,6 +587,8 @@ export default function MembersPage() {
         onConfirm={invite}
         onCancel={() => setToInvite(null)}
       />
+
+      <MemberFormLink member={linkFor} onClose={() => setLinkFor(null)} />
     </AppShell>
   );
 }

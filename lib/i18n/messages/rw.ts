@@ -1,6 +1,8 @@
 import type { Catalog } from "../core";
 import type { en } from "./en";
 
+import { workRw } from "./work";
+
 export const rw: Catalog<typeof en> = {
   notifications: {
     viewNotifications: "Reba amatangazo",
@@ -1644,4 +1646,5 @@ export const rw: Catalog<typeof en> = {
     useDark: "Koresha amabara yijimye",
     useLight: "Koresha amabara yera",
   },
+  ...workRw,
 };

@@ -1,6 +1,8 @@
 import type { Catalog } from "../core";
 import type { en } from "./en";
 
+import { workFr } from "./work";
+
 export const fr: Catalog<typeof en> = {
   notifications: {
     viewNotifications: "Voir les notifications",
@@ -1644,4 +1646,5 @@ export const fr: Catalog<typeof en> = {
     useDark: "Passer en mode sombre",
     useLight: "Passer en mode clair",
   },
+  ...workFr,
 };

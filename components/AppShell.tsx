@@ -32,9 +32,17 @@ import {
   PiggyBank,
   ArrowUpRight,
   FileBarChart,
-  Contact, Fingerprint } from "lucide-react";
+  Contact, Fingerprint,
+  Home,
+  PenLine,
+  FileUp,
+  SlidersHorizontal,
+  Gauge } from "lucide-react";
 import { t, tEnum } from "@/lib/i18n";
 import { authService } from "@/lib/auth";
+import { outboxItems, useBackgroundSync } from "@/lib/offline";
+import { loadRules } from "@/lib/rules";
+import { OutboxStatus } from "./OutboxStatus";
 import { NotificationBell } from "./NotificationBell";
 import { Logo } from "./Logo";
 import { ThemeChoices, ThemeToggle } from "./ThemeSwitcher";
@@ -63,6 +71,7 @@ const NAV: { group?: string; items: NavItem[] }[] = [
   {
     items: [
       { label: "common.dashboard", href: "/epr-dashboard", icon: <LayoutDashboard className={icon} /> },
+      { label: "phone.title", href: "/phone", anyPerm: [["MEMBERS", "CREATE"], ["CONTRIBUTIONS", "CREATE"], ["SACRAMENTS", "CREATE"]], icon: <PenLine className={icon} /> },
       { label: "myRecord.title", href: "/my-church", member: true, icon: <Contact className={icon} /> },
       { label: "shell.messages", href: "/chat", icon: <MessageSquare className={icon} /> },
       { label: "announce.title", href: "/announcements", perm: ["MESSAGES", "VIEW"], icon: <Megaphone className={icon} /> },
@@ -77,6 +86,7 @@ const NAV: { group?: string; items: NavItem[] }[] = [
       { label: "localChurches.title", href: "/local-churches", perm: ["COMMUNITIES", "VIEW"], icon: <Landmark className={icon} /> },
       { label: "common.communities", href: "/communities", perm: ["COMMUNITIES", "VIEW"], icon: <Building2 className={icon} /> },
       { label: "common.members", href: "/members", perm: ["MEMBERS", "VIEW"], icon: <Users className={icon} /> },
+      { label: "households.title", href: "/households", perm: ["MEMBERS", "VIEW"], icon: <Home className={icon} /> },
       { label: "common.clergy", href: "/clergy", perm: ["CLERGY", "VIEW"], icon: <BookUser className={icon} /> },
       { label: "common.sacraments", href: "/sacraments", perm: ["SACRAMENTS", "VIEW"], icon: <Award className={icon} /> },
       { label: "common.events", href: "/events", perm: ["EVENTS", "VIEW"], icon: <CalendarDays className={icon} /> },
@@ -98,6 +108,9 @@ const NAV: { group?: string; items: NavItem[] }[] = [
     items: [
       { label: "common.users", href: "/users", perm: ["USERS", "VIEW"], icon: <UserCog className={icon} /> },
       { label: "website.website", href: "/website", perm: ["WEBSITE", "VIEW"], icon: <Globe className={icon} /> },
+      { label: "migration.title", href: "/data/migration", perm: ["MEMBERS", "CREATE"], icon: <FileUp className={icon} /> },
+      { label: "pilot.title", href: "/pilot", perm: ["MEMBERS", "VIEW"], icon: <Gauge className={icon} /> },
+      { label: "rules.title", href: "/settings/rules", perm: ["SETTINGS", "UPDATE"], icon: <SlidersHorizontal className={icon} /> },
       { label: "privacy.title", href: "/data-requests", perm: ["MEMBERS", "DELETE"], icon: <Fingerprint className={icon} /> },
       { label: "shell.activityLog", href: "/admin/audit-logs", perm: ["AUDIT_LOGS", "VIEW"], icon: <History className={icon} /> },
       { label: "shell.systemAdministration", href: "/admin/dashboard", roles: ["SUPERADMIN"], icon: <ShieldCheck className={icon} /> },
@@ -164,7 +177,15 @@ export function AppShell({
   const userRole = initialUserRole || user?.role || "MEMBER";
   const avatarUrl = initialAvatarUrl || user?.avatarUrl;
 
-  const logout = useCallback(() => {
+  // Records saved without a connection are sent from any page; the church rules are refreshed once.
+  useBackgroundSync();
+  useEffect(() => {
+    loadRules().catch(() => undefined);
+  }, []);
+
+  const logout = useCallback(async () => {
+    const waiting = await outboxItems().catch(() => []);
+    if (waiting.length && !window.confirm(t("offline.signOutWaiting", { n: waiting.length }))) return;
     setMenuOpen(false);
     authService.logout();
     onLogout?.();
@@ -196,7 +217,10 @@ export function AppShell({
     (!item.anyPerm || item.anyPerm.some(([r, a]) => authService.can(r, a)));
   // The signed-in person's own pages live under /users but are not the user register.
   const ownPage = pathname.startsWith("/users/profile") || pathname.startsWith("/users/update-info") || pathname.startsWith("/users/change-password");
-  const isActive = (href: string) => !ownPage && (pathname === href || pathname.startsWith(`${href}/`));
+  const under = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  // The closest menu entry wins: /settings/rules lights "Church rules", not "Settings".
+  const best = NAV.flatMap((g) => g.items.map((i) => i.href)).filter(under).sort((a, b) => b.length - a.length)[0];
+  const isActive = (href: string) => !ownPage && href === best;
 
   const groups = NAV.map((g) => ({ ...g, items: g.items.filter(visible) })).filter((g) => g.items.length);
   const currentGroup = NAV.find((g) => g.items.some((i) => isActive(i.href)));
@@ -294,6 +318,7 @@ export function AppShell({
           </div>
 
           <div className="relative flex items-center gap-1" ref={menuRef}>
+            <OutboxStatus className="mr-1" />
             <LanguageSwitcher className="mr-2 hidden sm:flex" />
             <ThemeToggle className="hidden sm:inline-flex" />
             <NotificationBell />

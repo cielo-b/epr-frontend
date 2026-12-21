@@ -227,6 +227,10 @@ export default function SettingsPage() {
     >
       <div className="flex max-w-5xl flex-col gap-6">
         <Tabs value={tab} onChange={setTab} items={tabs} />
+        <p className="text-ink-2">
+          {t("rules.settingsPointer")}{" "}
+          <ButtonLink href="/settings/rules" variant="ghost" size="sm">{t("rules.title")}</ButtonLink>
+        </p>
 
         {!loaded ? (
           <Loading />

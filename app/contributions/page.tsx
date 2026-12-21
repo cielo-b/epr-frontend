@@ -415,7 +415,7 @@ export default function ContributionsPage() {
             <FieldRow>
               <Field label={t("field.method")} required>
                 <Select value={form.paymentMethod} onChange={set("paymentMethod")}>
-                  {enumOptions("paymentMethod").map((o) => (
+                  {enumOptions("paymentMethod").filter((o) => o.value !== "cheque").map((o) => (
                     <option key={o.value} value={o.value}>{o.label}</option>
                   ))}
                 </Select>

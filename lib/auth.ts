@@ -72,6 +72,9 @@ export const authService = {
       localStorage.removeItem("token");
       localStorage.removeItem("user");
       localStorage.removeItem("permissions");
+      // Lists kept for offline use belong to this account; records still waiting to be sent
+      // stay on the phone (each tagged with its author) until that person signs in again.
+      for (const k of Object.keys(localStorage)) if (k.startsWith("epr-cache:") || k === "epr-offline-sent") localStorage.removeItem(k);
     }
   },
 

@@ -1,4 +1,6 @@
 /* English texts. French and Kinyarwanda must have exactly the same keys (checked by TypeScript). */
+import { workEn } from "./work";
+
 export const en = {
   notifications: {
     viewNotifications: "View notifications",
@@ -1642,4 +1644,5 @@ export const en = {
     useDark: "Use dark mode",
     useLight: "Use light mode",
   },
+  ...workEn,
 };

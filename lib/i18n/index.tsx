@@ -5,7 +5,7 @@ import { Lang, initialLang, fill, formatDate, formatMoney, formatNumber, monthNa
 import { en } from "./messages/en";
 import { fr } from "./messages/fr";
 import { rw } from "./messages/rw";
-import { ENUMS } from "./enums";
+import { ENUMS, HIDDEN } from "./enums";
 
 const CATALOGS: Record<Lang, any> = { en, fr, rw };
 
@@ -56,7 +56,7 @@ function make(lang: Lang, setLang: (l: Lang) => void): I18n {
     setLang,
     t,
     tEnum,
-    options: (group) => Object.entries(ENUMS[group] ?? {}).map(([value, label]) => ({ value, label: label[lang] })),
+    options: (group) => Object.entries(ENUMS[group] ?? {}).filter(([value]) => !HIDDEN[group]?.has(value)).map(([value, label]) => ({ value, label: label[lang] })),
     date: (v, withTime) => formatDate(v, lang, withTime),
     money: (v, currency) => formatMoney(v, lang, currency),
     num: (v) => formatNumber(v, lang),

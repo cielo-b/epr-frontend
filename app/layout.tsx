@@ -28,6 +28,8 @@ export const metadata: Metadata = {
   description: "Itorero Peresibiteriyeni mu Rwanda · Église Presbytérienne au Rwanda · Presbyterian Church in Rwanda",
   // EPR's mark: the map of Rwanda and the cross.
   icons: { icon: "/epr/icon.png", shortcut: "/epr/icon.png", apple: "/epr/icon.png" },
+  // Lets parish secretaries install the app on a phone and open it without a connection.
+  manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {

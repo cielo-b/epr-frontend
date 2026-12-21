@@ -34,6 +34,7 @@ import {
 import api from "@/lib/api";
 import { authService } from "@/lib/auth";
 import { downloadFile } from "@/lib/files";
+import { endTask, startTask } from "@/lib/usage";
 import { apiError, clean } from "@/lib/forms";
 import { enumOptions, fmtDate, getLang, t, tEnum } from "@/lib/i18n";
 import { useCurrentUser } from "@/lib/useCurrentUser";
@@ -192,9 +193,12 @@ export default function SacramentsPage() {
 
   /** The certificate is made by the server as a PDF, in the reader's language. */
   const certificate = (s: Sacrament) =>
-    downloadFile(`/sacraments/${s.id}/certificate?lang=${getLang()}`, `${s.certificateNumber}.pdf`, true).catch((err) =>
-      addToast(apiError(err), "error"),
-    );
+    downloadFile(`/sacraments/${s.id}/certificate?lang=${getLang()}`, `${s.certificateNumber}.pdf`, true)
+      .then(() => endTask("certificate"))
+      .catch((err) => addToast(apiError(err), "error"));
+
+  // A certificate is timed from opening this page (to find the record) to having the PDF.
+  useEffect(() => startTask("certificate"), []);
 
   if (!user) return null;
 
