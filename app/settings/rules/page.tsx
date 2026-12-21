@@ -57,7 +57,7 @@ function codeFrom(label: Partial<Tri>, taken: string[]) {
 }
 
 /** The three language versions of one text, side by side. */
-function TriInput({ label, value, onChange, required, long }: { label: string; value: Partial<Tri>; onChange: (v: Tri) => void; required?: boolean; long?: boolean }) {
+function TriInput({ label, value, onChange, required, long, hints, note }: { label: string; value: Partial<Tri>; onChange: (v: Tri) => void; required?: boolean; long?: boolean; hints?: Partial<Tri>; note?: string }) {
   const v = { ...BLANK, ...value };
   return (
     <FieldGroup title={label}>
@@ -65,13 +65,14 @@ function TriInput({ label, value, onChange, required, long }: { label: string; v
         {LANGS.map((l) => (
           <Field key={l} label={t(`rules.lang.${l}`)} required={required && l === "en"}>
             {long ? (
-              <Textarea value={v[l]} onChange={(e) => onChange({ ...v, [l]: e.target.value })} rows={2} />
+              <Textarea value={v[l]} onChange={(e) => onChange({ ...v, [l]: e.target.value })} rows={2} placeholder={hints?.[l]} />
             ) : (
-              <Input value={v[l]} onChange={(e) => onChange({ ...v, [l]: e.target.value })} required={required && l === "en"} />
+              <Input value={v[l]} onChange={(e) => onChange({ ...v, [l]: e.target.value })} required={required && l === "en"} placeholder={hints?.[l]} />
             )}
           </Field>
         ))}
       </FieldRow>
+      {note && <p className="text-sm text-ink-3">{note}</p>}
     </FieldGroup>
   );
 }
@@ -403,6 +404,12 @@ function Certificate({ value, canEdit, saving, onSave }: { value: CertificateRul
     }
   };
 
+  // The usual sentences, shown greyed in the empty boxes so EPR sees what it is replacing.
+  const [standard, setStandard] = useState<Record<string, Tri> | null>(null);
+  useEffect(() => {
+    api.get<{ statements: Record<string, Tri> }>("/church-rules/certificate-standard").then((r) => setStandard(r.data.statements)).catch(() => undefined);
+  }, []);
+
   const tri = (k: "churchName" | "intro" | "signatoryTitle" | "footer") => (v: Tri) => setC((x) => ({ ...x, [k]: v }));
 
   return (
@@ -424,6 +431,17 @@ function Certificate({ value, canEdit, saving, onSave }: { value: CertificateRul
                 label={t("rules.titleFor", { service: tEnum("sacramentType", s) })}
                 value={c.titles?.[s] ?? {}}
                 onChange={(v) => setC((x) => ({ ...x, titles: { ...x.titles, [s]: v } }))}
+              />
+            ))}
+            {SERVICES.map((s) => (
+              <TriInput
+                key={`statement-${s}`}
+                long
+                label={t("rules.statementFor", { service: tEnum("sacramentType", s) })}
+                value={c.statements?.[s] ?? {}}
+                hints={standard?.[s]}
+                note={t("rules.statementNote")}
+                onChange={(v) => setC((x) => ({ ...x, statements: { ...(x.statements ?? {}), [s]: v } }))}
               />
             ))}
             <FieldGroup title={t("rules.signatory")}>

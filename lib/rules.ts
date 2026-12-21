@@ -13,6 +13,8 @@ export interface CertificateRules {
   churchName: Partial<Tri>;
   intro: Partial<Tri>;
   titles: Partial<Record<string, Partial<Tri>>>;
+  /** What happened, after the name; {date} and {place} are filled in. */
+  statements?: Partial<Record<string, Partial<Tri>>>;
   signatory: "pastor" | "fixed";
   signatoryName: string;
   signatoryTitle: Partial<Tri>;

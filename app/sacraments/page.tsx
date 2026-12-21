@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookOpen, FileText, Plus } from "lucide-react";
+import { BookOpen, FileText, Plus, ShieldCheck } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { CertificateCopies } from "@/components/CertificateCopies";
 import { RowActions } from "@/components/DataTransfer";
 import { PlaceFields, PlaceFilters } from "@/components/PlaceFields";
 import { useToast } from "@/components/ToastProvider";
@@ -191,6 +192,9 @@ export default function SacramentsPage() {
     }
   };
 
+  // The printed copies of one certificate, with their check codes.
+  const [copiesOf, setCopiesOf] = useState<Sacrament | null>(null);
+
   /** The certificate is made by the server as a PDF, in the reader's language. */
   const certificate = (s: Sacrament) =>
     downloadFile(`/sacraments/${s.id}/certificate?lang=${getLang()}`, `${s.certificateNumber}.pdf`, true)
@@ -277,6 +281,9 @@ export default function SacramentsPage() {
                     >
                       <IconButton label={t("sacraments.certificatePdf")} size="sm" onClick={() => certificate(s)}>
                         <FileText className="h-4 w-4" />
+                      </IconButton>
+                      <IconButton label={t("copies.table")} size="sm" onClick={() => setCopiesOf(s)}>
+                        <ShieldCheck className="h-4 w-4" />
                       </IconButton>
                     </RowActions>
                   </Td>
@@ -426,6 +433,8 @@ export default function SacramentsPage() {
           </Field>
         </div>
       </Modal>
+
+      <CertificateCopies sacrament={copiesOf} canWithdraw={can("UPDATE")} onClose={() => setCopiesOf(null)} />
 
       <ConfirmDialog
         open={!!toDelete}
